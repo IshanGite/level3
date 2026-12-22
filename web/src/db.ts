@@ -1,5 +1,6 @@
-// DuckDB runs in a Web Worker. The claims file stays on the static host; DuckDB reads it with
-// HTTP range requests, so each kind of asset downloads only its own row groups, once, on first use.
+// DuckDB runs in a Web Worker. The claims file is downloaded whole, beside the engine, and handed to it.
+// Not HTTP range requests: GitHub Pages gzips .parquet, so it reports the compressed size and serves
+// ranges of the compressed bytes, which a Parquet reader cannot use.
 import * as duckdb from "@duckdb/duckdb-wasm";
 import mvpWasm from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
 import mvpWorker from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
@@ -37,25 +38,28 @@ export function saved(name: string, params: Record<string, Param>): Frame | null
 
 let opened: Promise<void> | null = null;
 /** The engine starts once, after the first paint or on the first question the snapshot cannot answer. */
-export function open(): Promise<void> { return (opened ??= start().then(startStats)); }
+export function open(): Promise<void> { return (opened ??= start()); }
 
 async function start(): Promise<void> {
+  const file = fetch(CLAIMS_URL).then(async (r) => {
+    if (!r.ok) throw new Error(`claims.parquet: ${r.status}`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  file.catch(() => {});   // reported where it is awaited, after the engine is up
   const bundle = await duckdb.selectBundle({
     mvp: { mainModule: mvpWasm, mainWorker: mvpWorker },
     eh: { mainModule: ehWasm, mainWorker: ehWorker },
   });
   db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(bundle.mainWorker!));
   await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
-  // Range requests only: never fall back to downloading the whole file.
-  await db.open({ filesystem: { allowFullHTTPReads: false, forceFullHTTPReads: false, reliableHeadRequests: true } });
-  await db.registerFileURL("claims.parquet", CLAIMS_URL, duckdb.DuckDBDataProtocol.HTTP, false);
+  await db.registerFileBuffer("claims.parquet", await file);
   conn = await db.connect();
-  // An empty table with the file's schema (reads only the footer), filled kind by kind.
+  // An empty table with the file's schema, filled kind by kind.
   await conn.query("CREATE TABLE claims AS SELECT * FROM read_parquet('claims.parquet') LIMIT 0");
   await conn.query(SQL.visible);
 }
 
-/** Download one kind's rows (only its row groups: the file is sorted by kind) into memory. */
+/** Load one kind's rows on first use (only its row groups: the file is sorted by kind). */
 export function need(kind: Kind): Promise<void> {
   let p = loaded.get(kind);
   if (!p) {
@@ -114,24 +118,4 @@ export function screen(name: string, params: Record<string, Param>): Promise<Fra
     try { return frame(await stmt.query(...values)); }
     finally { await stmt.close(); }
   });
-}
-
-/** Roughly how much of the file the browser has fetched: blocks DuckDB read from the network times block size. */
-export async function fetched(): Promise<{ bytes: number; size: number }> {
-  if (!fileSize) return { bytes: 0, size: 0 };
-  const s = await db.exportFileStatistics("claims.parquet");
-  let blocks = 0;
-  // The worker returns a plain object, so decode the packed bytes as FileStatistics.getBlockStats
-  // does: per block, byte 0 high nibble = cold reads, byte 1 low nibble = read-aheads.
-  const bs = s.blockStats;
-  const n = Math.ceil(fileSize / s.blockSize) || bs.length / 3;
-  for (let i = 0; i < n && i * 3 + 1 < bs.length; i++) if ((bs[i * 3] >> 4) + (bs[i * 3 + 1] & 15) > 0) blocks++;
-  return { bytes: blocks * s.blockSize, size: fileSize };
-}
-
-let fileSize = 0;
-async function startStats(): Promise<void> {
-  await db.collectFileStatistics("claims.parquet", true);
-  const r = await fetch(CLAIMS_URL, { method: "HEAD" });
-  fileSize = Number(r.headers.get("content-length") ?? 0);
 }

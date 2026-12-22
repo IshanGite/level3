@@ -121,7 +121,7 @@ cd web && npm test && npm run engine     # browser tests, both Rust crates' test
 - Some funds put dollars where the share count goes, which makes every "share" worth exactly $1. Those rows stay in the data but do
   not set prices in `BOOK` or `WORTH`.
 - `DEAL` covers three companies. Uncertainty, the chance of a listing and the buyout plan are assumptions the reader sets.
-- The first visit downloads roughly 9 MB, almost all of it the database engine.
+- The first visit downloads roughly 12 MB: 8 MB of database engine, 2.6 MB of claims. The opening screen appears before that finishes.
 - Tested in Chrome. Nothing here is investment advice.
 
 Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. SEC filings are public records.

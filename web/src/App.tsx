@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { open as openDb, loadBoot, boot, fetched, type Frame } from "./db";
+import { open as openDb, loadBoot, boot, type Frame } from "./db";
 import { loadDirectory, nameOf, suggest } from "./directory";
 import { parse, VERBS, type Cmd } from "./commands";
 import { Answers, useAppState, set, get, setCmd, split, close, resize, panels, isSplit, openDesk, encodeLayout, DESKS, type Node, type Panel } from "./state";
@@ -163,20 +163,18 @@ function CommandLine() {
 }
 
 function Meter() {
-  const [m, setM] = useState({ bytes: 0, size: 0 });
+  const [ready, setReady] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    const tick = () => fetched().then(setM).catch((e) => console.warn("l3 meter", e));
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
+    // After the first paint, like the app's own start; a failure is shown there.
+    const id = setTimeout(() => openDb().then(() => setReady(true), () => {}), 400);
+    return () => clearTimeout(id);
   }, []);
-  const mb = (b: number) => (b / 1048576).toFixed(1);
   return (
-    <div className="meter" title="The claims file stays on the server. The database in your browser fetches only the parts a screen needs.">
+    <div className="meter" title="Every query runs in a database inside this tab. Nothing you type is sent anywhere.">
       <button onClick={() => navigator.clipboard.writeText(location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {})} title="Copy a link to this exact view and day">{copied ? "COPIED" : "COPY LINK"}</button>
       <span><b>{boot.claims.toLocaleString("en-US")}</b> SEC claims</span>
-      <span>{m.size ? <><b>{mb(m.bytes)}</b>/{mb(m.size)} MB read</> : "engine loading"}</span>
+      <span>{ready ? "engine ready" : "engine loading"}</span>
     </div>
   );
 }

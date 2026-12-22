@@ -53,6 +53,8 @@ def test_bind_missing_parameter():
         db.bind("SELECT :day", {})
 
 
+@pytest.mark.skipif(not (db.ROOT.parent / "trapdoor-marks/data/bdc").exists() or not (db.ROOT / "data/interim").exists(),
+                    reason="needs the raw SEC downloads, which are not in the repository")
 def test_build_is_reproducible(tmp_path):
     a = claims.build()
     b = claims.build()

@@ -100,7 +100,7 @@ cd web && npm install && npm run dev     # Node 24
 
 ```sh
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest -q            # 145 tests; needs Rust for the engine-against-SQL check
+.venv/bin/python -m pytest -q            # 145 tests, 1 skipped without the raw SEC files; needs Rust
 cd web && npm test && npm run engine     # browser tests, both Rust crates' tests, WebAssembly builds
 ```
 

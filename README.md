@@ -18,7 +18,7 @@ every order in a book. These assets have no order book, so this builds one out o
 
 | Key or command | What you get |
 |---|---|
-| `6` **REWIND** | Every filed loan and share value on any day since October 2022. Press play and watch a market that nobody can see arrive, move and expire. **CHECK AGAINST SQL** rebuilds the day a second way and compares every figure |
+| `6` **REWIND** | Every loan value in the data since October 2022, and private-share value since October 2024, on any day you choose. Press play and watch a market that nobody can see arrive, move and expire. **CHECK AGAINST SQL** rebuilds the day a second way and compares every figure |
 | [`WORTH databricks`](https://ishangite.github.io/level3/#d=2026-12-21&f=p1&l=p1:WORTH%20databricks) | You own shares or options in a private company. What do the funds that hold it tell the SEC one share is worth? What you type stays in your browser |
 | [`FIRST`](https://ishangite.github.io/level3/#d=2026-12-21&f=p1&l=p1:FIRST) | One lender cuts a loan while every other lender still calls it healthy. Did they follow? |
 | [`BOOK medallia`](https://ishangite.github.io/level3/#d=2026-12-21&f=p1&l=p1:BOOK%20medallia) | An order book made of opinions: each filed value rests at its price until that holder files again |
@@ -64,9 +64,9 @@ Measured on an Apple M4, native, single thread:
 
 | | Real data, 83,016 values | 100 copies, 8.3 million values |
 |---|---:|---:|
-| One day forward, 99th percentile | 0.25 ms | 20.6 ms |
-| Jump to a random day, median | 0.72 ms | 73 ms |
-| Jump to a random day, worst seen | 9.2 ms | 204 ms |
+| One day forward, 99th percentile | 0.25 ms | 21 ms |
+| Jump to a random day, median | 0.7 ms | 77 ms |
+| Jump to a random day, 99th percentile | 1.6 ms | 146 ms |
 | All 1,437 days in order | 16 ms | 1.6 s |
 
 Most days have no filings, so a *median* one-day step (0.2 microseconds) flatters the engine; use the 99th percentile. The
@@ -86,9 +86,11 @@ Checked against what the companies later published: ServiceTitan's prospectus st
 receive at the $71 listing price, and the engine gives the same number for all four. Chime's total conversion comes out two shares
 short of 258,667,836.
 
+![What a private share is worth to the funds that own it, and which lender cut a loan first](docs/img/worth.jpg)
+
 ## What FIRST found
 
-On the newest day, 65 of 330 shared loans had been cut below 90. In 17, exactly one lender cut alone. In 10 of those another
+With everything filed so far, 65 of 330 shared loans had been cut below 90. In 17, exactly one lender cut alone. In 10 of those another
 lender later followed, in 3 nobody has, and 4 are too recent to tell. The rest were cut together, were already low when first seen,
 or had only one quote. That is far too few cases to say any lender is better at this, and it is not a trading signal.
 
@@ -115,7 +117,7 @@ cd web && npm test && npm run engine     # browser tests, both Rust crates' test
 ## Limits
 
 - Filed values are opinions. A contradiction is a question to ask, not free money.
-- Data ends with filings public on 18 December 2026. The terminal does not update itself.
+- Loan and share filings run to the end of September 2026, bank filings to 18 December 2026. The terminal does not update itself.
 - About half of the private-share holdings name no share class. Funds of one manager often share one price, so 84 funds are fewer
   than 84 opinions.
 - Some funds put dollars where the share count goes, which makes every "share" worth exactly $1. Those rows stay in the data but do

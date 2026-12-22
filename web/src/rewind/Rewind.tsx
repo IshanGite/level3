@@ -2,7 +2,6 @@
 // four years of opinions arrive, move and expire.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { set, TODAY } from "../state";
-import { boot } from "../db";
 import type { Open } from "../screens/Screens";
 import { Note } from "../Note";
 import { Cell } from "../viz/Book";
@@ -230,7 +229,7 @@ function View({ r, day, open, setMeta }: { r: Rewind; day: string; open: Open; s
           {check === "running" ? "Rebuilding this day in DuckDB…" : typeof check === "string" ? check
             : check ? (check.wrong.length ? <b className="bad">▲ {check.wrong.length} differ: {check.wrong.slice(0, 3).join(", ")}</b>
               : <><b>✓ {check.day}: {count(check.instruments)} instruments, {count(check.quotes)} values, all identical.</b> SQL {check.sqlMs.toFixed(0)} ms, engine {past.jump.toFixed(2)} ms.</>)
-            : playing && fps ? `${fps} frames a second` : `Newest filing ${boot.newest}`}
+            : playing && fps ? `${fps} frames a second` : `Newest loan or share filing ${new Date(r.about.last * DAY).toISOString().slice(0, 10)}`}
         </span>
       </div>
     </>

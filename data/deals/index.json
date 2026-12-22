@@ -1,0 +1,172 @@
+[
+ {
+  "asset": "share:servicetitan",
+  "name": "ServiceTitan",
+  "cik": 1638826,
+  "start": 7000000000.0,
+  "contracts": [
+   {
+    "known": "2024-11-18",
+    "file": "servicetitan.2024-11-18.txt",
+    "form": "S-1"
+   },
+   {
+    "known": "2024-12-12",
+    "file": "servicetitan.2024-12-12.txt",
+    "form": "424B4"
+   }
+  ],
+  "ended": {
+   "day": "2024-12-13",
+   "known": "2024-12-12",
+   "why": "the IPO closed and every preferred share became common stock"
+  },
+  "filed": {
+   "known": "2024-12-12",
+   "price": 71,
+   "on": "2024-12-13",
+   "accession": "0001193125-24-277099",
+   "rows": [
+    {
+     "name": "Series F",
+     "classes": [
+      "Series F"
+     ],
+     "count": 2943494,
+     "within": 1
+    },
+    {
+     "name": "Series G",
+     "classes": [
+      "Series G"
+     ],
+     "count": 2350740,
+     "within": 1
+    },
+    {
+     "name": "Series H",
+     "classes": [
+      "Series H"
+     ],
+     "count": 7097600,
+     "within": 1
+    },
+    {
+     "name": "Series H-1",
+     "classes": [
+      "Series H-1"
+     ],
+     "count": 409077,
+     "within": 1
+    }
+   ],
+   "note": "One detail the charter leaves open for Series H, whether to count both the first and last day, was settled by this answer."
+  },
+  "buyout": {
+   "revenue": 685000000.0,
+   "source": "Revenue for the 12 months to July 31, 2024, from the filing"
+  }
+ },
+ {
+  "asset": "share:chime financial",
+  "name": "Chime",
+  "cik": 1795586,
+  "start": 11000000000.0,
+  "contracts": [
+   {
+    "known": "2025-05-13",
+    "file": "chime.2025-05-13.txt",
+    "form": "S-1"
+   },
+   {
+    "known": "2025-06-12",
+    "file": "chime.2025-06-12.txt",
+    "form": "424B4"
+   }
+  ],
+  "ended": {
+   "day": "2025-06-13",
+   "known": "2025-06-12",
+   "why": "the IPO closed and every preferred share became common stock"
+  },
+  "filed": {
+   "known": "2025-06-12",
+   "price": 27,
+   "on": "2025-06-13",
+   "accession": "0001628280-25-030855",
+   "rows": [
+    {
+     "name": "All preferred stock",
+     "classes": [
+      "Series Seed",
+      "Series A",
+      "Series A-2",
+      "Series B",
+      "Series C",
+      "Series C-1",
+      "Series D",
+      "Series E",
+      "Series F",
+      "Series G"
+     ],
+     "count": 258667836,
+     "within": 3
+    }
+   ],
+   "note": "Only 258,464,156 preferred shares existed. The extra shares come from one line in the charter that lets Series A convert at $0.2696 instead of $0.272. The engine lands two shares short, probably from rounding holder by holder."
+  },
+  "buyout": {
+   "revenue": 1800041000.0,
+   "source": "Revenue for the 12 months to March 31, 2025, from the filing"
+  }
+ },
+ {
+  "asset": "share:circle internet financial",
+  "name": "Circle",
+  "cik": 1876042,
+  "start": 7000000000.0,
+  "contracts": [
+   {
+    "known": "2025-04-01",
+    "file": "circle.2025-04-01.txt",
+    "form": "S-1"
+   },
+   {
+    "known": "2025-06-05",
+    "file": "circle.2025-06-05.txt",
+    "form": "424B4"
+   }
+  ],
+  "ended": {
+   "day": "2025-06-06",
+   "known": "2025-06-05",
+   "why": "the IPO closed and every preferred share became common stock"
+  },
+  "filed": {
+   "known": "2025-06-05",
+   "price": 31,
+   "on": "2025-06-06",
+   "accession": "0001193125-25-135795",
+   "rows": [
+    {
+     "name": "All preferred stock",
+     "classes": [
+      "Series A",
+      "Series B",
+      "Series C",
+      "Series D",
+      "Series E",
+      "Series F"
+     ],
+     "count": 139806913,
+     "within": 3000
+    }
+   ],
+   "note": "Circle prints its share classes only in thousands, so this check is good to about 3,000 shares. It is a weaker test than the other two companies, because every class converts one for one."
+  },
+  "buyout": {
+   "revenue": 1676253000.0,
+   "source": "Total revenue and reserve income for 2024, from the filing"
+  }
+ }
+]

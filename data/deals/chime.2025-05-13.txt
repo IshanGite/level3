@@ -1,0 +1,21 @@
+# Chime as its own S-1 described it on 13 May 2025. Share counts at 31 March 2025.
+# The filing left the number of new shares blank, so there is no offering line yet.
+# No debt line: the $475 million credit facility had only $2.5 million of letters of credit against it.
+# Price protection is left out on purpose: Charter 4(c)(ii)(E) excludes an IPO at $17.2618 or more. Below that price this contract is incomplete.
+company "Chime" position 2025-03-31 known 2025-05-13 accession 0001628280-25-025059
+preferred "Series Seed" count 8447522 rank 1 pays 0.172 converts 0.172 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series A" count 22879812 rank 1 pays 0.272 converts 0.2696 | S-1, preferred stock note; Charter 4(a) sets the lower conversion price
+preferred "Series A-2" count 18051770 rank 1 pays 0.25918 converts 0.25918 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series B" count 28863992 rank 1 pays 0.47034 converts 0.47034 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series C" count 31700221 rank 1 pays 2.12579 converts 2.12579 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series C-1" count 770230 rank 1 pays 2.12579 converts 2.12579 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series D" count 76687100 rank 1 pays 5.2247 converts 5.2247 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series E" count 40551970 rank 1 pays 17.2618 converts 17.2618 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series F" count 14513241 rank 1 pays 40.9208 converts 40.9208 | S-1, preferred stock note; Charter 2(a), 4(a)
+preferred "Series G" count 15998298 rank 1 pays 69.0698 converts 69.0698 | S-1, preferred stock note; Charter 2(a), 4(a)
+common "Common" count 67587532 | S-1, Capitalization
+options "Options" count 33649122 strike 8.63 | S-1, The Offering: weighted-average exercise price
+options "Warrants" count 787840 strike 0.10 | S-1, The Offering: weighted-average exercise price
+awards "Stock awards, service done" count 23106016 | S-1, Risk Factors: service condition met, waiting only for a listing or sale
+awards "Stock awards, still vesting" count 25329321 | S-1, The Offering
+awards "Performance awards" count 1929943 counted-only | S-1, The Offering: vest only on performance hurdles

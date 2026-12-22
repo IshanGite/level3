@@ -1,0 +1,21 @@
+# ServiceTitan as its own S-1 described it on 18 November 2024. Share counts at 31 July 2024.
+# The filing left the number of new shares blank, so there is no offering line yet.
+company "ServiceTitan" position 2024-07-31 known 2024-11-18 accession 0001193125-24-260611
+debt "Term loan" owes 177.8M rank 1 | S-1, Liquidity: outstanding principal at July 31, 2024
+preferred "Non-convertible" count 250000 rank 2 pays 1000 at-least 110% accrues 10% calendar-quarterly from 2022-10-03 | Charter, Exhibit A, sections 1.11 to 1.16 and 3.1
+preferred "Series A-1" count 4701594 rank 3 pays 0.1124 converts 0.1124 protected average | Charter 2.1, 4.1.1, 4.4.4
+preferred "Series A-2" count 1067309 rank 3 pays 0.0484 converts 0.0484 protected average | Charter 2.1, 4.1.1, 4.4.4
+preferred "Series A-3" count 8587100 rank 3 pays 2.1081 converts 2.1081 protected average | Charter 2.1, 4.1.1, 4.4.4
+preferred "Series B" count 5774623 rank 3 pays 6.0610 converts 6.0610 protected average | Charter 2.1, 4.1.1, 4.4.4
+preferred "Series C" count 3437441 rank 3 pays 14.5457 converts 14.5457 protected average | Charter 2.1, 4.1.1, 4.4.4
+preferred "Series D" count 5704551 rank 3 pays 26.2948 converts 26.2948 protected average | Charter 2.1, 4.1.1, 4.4.4
+preferred "Series E" count 2184287 rank 3 pays 33.7969 converts 33.7969 protected average | Charter 2.1, 4.1.1, 4.4.4
+preferred "Series F" count 2795266 rank 3 pays 107.3234 converts 105.0878 protected average | Charter 2.1, 4.4.4; conversion price in S-1, Capital Stock Conversion
+preferred "Series G" count 2207340 rank 3 pays 118.9609 converts 115.7635 protected average | Charter 2.1, 4.4.4; conversion price in S-1, Capital Stock Conversion
+preferred "Series H" count 5604318 rank 3 pays 84.5712 converts 84.5712 accrues 8% yearly from 2022-11-22 protected average ratchet 11% quarterly from 2024-05-22 | Charter 2.1(b), 4.4.4, 4.9.2
+preferred "Series H-1" count 402026 rank 3 pays 84.5712 converts 84.5712 protected average | Charter 2.1, 4.1.1, 4.4.4
+common "Common" count 35179456 | S-1, Capitalization
+options "Options, Class A" count 4622817 strike 15.43 | S-1, The Offering: weighted-average exercise price
+options "Options, Class B" count 2725410 strike 12.72 | S-1, The Offering: weighted-average exercise price
+awards "Stock awards" count 5500008 | S-1, The Offering: 5,307,222 Class A and 192,786 Class B RSUs
+awards "Founder performance awards" count 6483088 counted-only | S-1, The Offering: vest only on stock-price hurdles

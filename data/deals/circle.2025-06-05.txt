@@ -1,0 +1,16 @@
+# Circle as the final prospectus described it on 5 June 2025. Share counts at 31 March 2025.
+# Rights are unchanged from the S-1. Preferred counts are in thousands; the filing's exact total is 139,806,913.
+# The prospectus names no protection against cheaper later share sales, so none is written here.
+company "Circle" position 2025-03-31 known 2025-06-05 accession 0001193125-25-135795
+offering shares 14.8M fee 5.5% | 424B4, cover: $31.00 less $1.705 a share
+preferred "2019 convertible note" count 1132761 rank 1 pays 16.23 converts 16.23 | 424B4, The Offering: 1,132,761 shares on conversion at $16.23
+preferred "Series A" count 33621000 rank 2 pays 0.27 converts 0.27 | 424B4, preferred stock note
+preferred "Series B" count 17586000 rank 2 pays 0.97 converts 0.97 | 424B4, preferred stock note
+preferred "Series C" count 18445000 rank 2 pays 2.17 converts 2.17 | 424B4, preferred stock note
+preferred "Series D" count 23203000 rank 2 pays 2.76 converts 2.76 | 424B4, preferred stock note
+preferred "Series E" count 37436000 rank 2 pays 16.23 converts 16.23 | 424B4, preferred stock note
+preferred "Series F" count 9516000 rank 2 pays 42.14 converts 42.14 | 424B4, preferred stock note
+common "Common" count 62349595 | 424B4, The Offering: 207,740,115 less 139,806,913 preferred less 5,583,607 net new awards
+options "Options" count 21648694 strike 8.79 | 424B4, The Offering: weighted-average exercise price
+options "Warrants" count 10930578 strike 31.50 | 424B4, The Offering: weighted-average exercise price; 3,379,698 of these had expired by June
+awards "Stock awards" count 25329947 | 424B4, 2024 Plan

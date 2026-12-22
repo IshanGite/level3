@@ -1,0 +1,10 @@
+[
+  {"sql": "SELECT * FROM visible(:day) WHERE asset = :asset", "params": {"day": "2022-11-30", "asset": "loan:x"},
+   "text": "SELECT * FROM visible(?) WHERE asset = ?", "values": ["2022-11-30", "loan:x"]},
+  {"sql": "SELECT (:day::DATE - as_of) AS age_days", "params": {"day": "2022-11-30"},
+   "text": "SELECT (?::DATE - as_of) AS age_days", "values": ["2022-11-30"]},
+  {"sql": "SELECT ':day' AS s, 'it''s :x' AS t -- :asset\nFROM t WHERE a = :a", "params": {"a": 1},
+   "text": "SELECT ':day' AS s, 'it''s :x' AS t -- :asset\nFROM t WHERE a = ?", "values": [1]},
+  {"sql": "SELECT x::INT, :a, :a", "params": {"a": 2.5},
+   "text": "SELECT x::INT, ?, ?", "values": [2.5, 2.5]}
+]

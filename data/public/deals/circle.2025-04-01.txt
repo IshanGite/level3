@@ -1,0 +1,17 @@
+# Circle as its own S-1 described it on 1 April 2025. Share counts at 31 December 2024.
+# The filing gives preferred and common counts in thousands, and left the number of new shares blank.
+# The prospectus names no protection against cheaper later share sales, so none is written here.
+company "Circle" position 2024-12-31 known 2025-04-01 accession 0001193125-25-070481
+preferred "2019 convertible note" count 967344 rank 1 pays 16.23 converts 16.23 | S-1, Debt: about $15.7M of principal left, convertible at $16.23; unpaid interest is not published, so it is left out
+preferred "Series A" count 33621000 rank 2 pays 0.27 converts 0.27 | S-1, note 17
+preferred "Series B" count 17586000 rank 2 pays 0.97 converts 0.97 | S-1, note 17
+preferred "Series C" count 18445000 rank 2 pays 2.17 converts 2.17 | S-1, note 17
+preferred "Series D" count 23203000 rank 2 pays 2.76 converts 2.76 | S-1, note 17
+preferred "Series E" count 37391000 rank 2 pays 16.23 converts 16.23 | S-1, note 17
+preferred "Series F" count 9516000 rank 2 pays 42.14 converts 42.14 | S-1, note 17
+common "Common" count 56353000 | S-1, balance sheet
+options "Options" count 22750536 strike 8.48 | S-1, 2024 Plan: weighted-average exercise price
+options "Warrants at $42.14" count 4.5M strike 42.14 | S-1, Warrants: vesting conditions not met yet, counted as if they will be
+options "Warrants at $25.09" count 3.6M strike 25.09 | S-1, Warrants: performance condition not met yet, counted as if it will be
+options "Warrants at $22.71" count 2.86M strike 22.71 | S-1, Warrants: vesting conditions not met yet, counted as if they will be
+awards "Stock awards" count 19943474 | S-1, 2024 Plan

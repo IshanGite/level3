@@ -1,0 +1,15 @@
+{
+ "file": "claims.parquet",
+ "rows": 182631,
+ "bytes": 2810362,
+ "sha256": "f9f01edd40b557a7b00e266c04eecd83de1b18052c98a1aa69e2ef9eea249fc8",
+ "by_kind": {
+  "bank": 99615,
+  "loan": 13853,
+  "share": 69163
+ },
+ "known_since": [
+  "2009-08-03",
+  "2026-12-18"
+ ]
+}

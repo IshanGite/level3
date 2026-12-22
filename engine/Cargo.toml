@@ -1,0 +1,15 @@
+[package]
+name = "waterfall"
+version = "0.1.0"
+edition = "2021"
+description = "Prices every claim on one company from the wording of its contracts. No dependencies."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

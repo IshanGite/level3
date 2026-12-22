@@ -1,0 +1,50 @@
+key,raw_variants,verdict,note
+databricks,40,ok,all variants are Databricks Inc share classes
+anthropic,13,ok,
+canva,21,ok,Canva Inc and Canva Australia Holdings Pty Ltd joined by alias
+openai,12,ok,
+bytedance,5,ok,
+waymo,8,ok,LLC units
+millrose properties,4,ok,listed company; funds still file a Level 3 line
+anduril industries,6,ok,
+stripe,8,check,includes STRIPE LLC; probably the same company spelled loosely; not confirmed
+epic games,7,ok,
+sberbank of russia pjsc,2,ok,sanctioned listed share with no usable price
+spacex,10,ok,joined by alias from Space Exploration Technologies Corp
+incora top holdco,3,ok,post-bankruptcy equity
+nmg parent,5,ok,Neiman Marcus parent
+xai,20,check,X.AI Holdings Corp and xAI Corp joined by alias; a holding company and its operating company may not be priced alike
+veritas,5,check,several Veritas companies exist; series G preferred lines may be a different issuer
+iheartmedia,5,ok,
+third harmonic bio,4,ok,
+ses,3,ok,
+caris life sciences,5,ok,
+nuro,10,ok,
+lukoil pjsc,3,ok,
+severstal pao,4,ok,
+westmoreland mining,2,ok,
+coreweave,4,ok,pre-IPO preferred and later lines
+mnsn,3,ok,
+omniab,4,ok,
+redwood materials,6,ok,
+farmers business network,7,ok,
+sila nano,7,ok,
+venator materials,3,ok,
+acrisure,3,ok,
+foresea,2,ok,
+intelsat,3,ok,Intelsat SA/Luxembourg joined by alias
+omniab operations,3,check,may be earn-out shares rather than ordinary shares
+psiquantum,6,ok,
+relativity space,12,ok,
+abiomed,6,excluded,acquired by J&J in 2022; the line is a contingent value right
+contra cyberark softwa,1,excluded,contingent right after a takeover
+phosagro pjsc,2,ok,
+qxo,4,ok,
+revolut,7,ok,
+uniti,4,ok,
+amsurg,2,ok,
+digicel intl fin,2,ok,
+gazprom pjsc,3,ok,
+lookout,9,ok,
+pdl biopharma,5,ok,company in wind-down
+rappi,5,ok,

@@ -246,6 +246,61 @@ input[type="range"] { accent-color: var(--accent); min-width: 60px; }
 .note.warn { color: var(--warning); white-space: normal; cursor: default; }
 .scroll { flex: 1.2; min-height: 0; overflow: auto; }
 
+/* ---- listed companies, rates and rules */
+.pb { container-type: size; }
+.link { color: var(--ice); text-decoration: underline; }
+.two { flex: 1.6; min-height: 0; display: flex; flex-direction: column; }
+.two > * { flex: 1; min-width: 0; min-height: 0; border-top: 1px solid var(--line); }
+.two.side { flex: 1; flex-direction: row; }
+.two.side > * + * { border-left: 1px solid var(--line); }
+.two .col { display: flex; flex-direction: column; }
+.cap { flex: none; height: 32%; min-height: 110px; display: flex; border-bottom: 1px solid var(--line); }
+.short { flex: none; height: 92px; display: flex; border-top: 1px solid var(--line); }
+.scroll.low { flex: none; max-height: 42%; border-top: 1px solid var(--line); }
+.scroll.sheet table { border-collapse: separate; border-spacing: 0; }
+.sheet th { position: sticky; top: 0; background: #000; z-index: 1; white-space: nowrap; }
+.sheet th:first-child, .sheet td:first-child { position: sticky; left: 0; background: #000; min-width: 190px; }
+.sheet th:first-child { z-index: 2; }
+.sheet tr.on td:first-child { background: var(--sel); } .sheet tr[tabindex]:hover td:first-child { background: var(--hover); }
+.dt .grp td { color: var(--ink3); font: 600 10px var(--mono); padding-top: 9px; }
+.dt td.made { font-style: italic; color: var(--ink2); }
+.dt .chg { font-style: normal; color: var(--warning); margin-right: 3px; }
+.dt .mid td { border-top: 1px solid var(--axis); color: #fff; }
+.dt button { color: inherit; font: inherit; } .dt th button:hover, .dt td button:hover { background: #fff; color: #000; }
+.tk { display: inline-block; min-width: 46px; margin-right: 8px; font: 600 11px var(--mono); color: #fff; }
+i.up, i.dn { font-style: normal; } i.up { color: var(--ice); } i.dn { color: var(--ember); }
+.tabs.firm { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; padding: 0; background: var(--raised); }
+.tabs.firm b { padding: 0 11px 0 9px; font: 600 11px var(--mono); color: #fff; }
+.tabs.firm button { padding: 3px 9px; font: 11px/1.5 var(--mono); border: 0; border-left: 1px solid var(--line); white-space: nowrap; }
+.tabs.firm button:hover { background: var(--hover); }
+.tabs.firm button[aria-selected="true"] { background: #fff; color: #000; }
+.seg { flex: none; font: 11px var(--mono); padding: 5px 9px; gap: 0; }
+.seg button { padding: 2px 9px; margin-right: -1px; color: var(--ink2); }
+.seg button:hover { color: #fff; background: var(--hover); }
+.seg button[aria-pressed="true"] { background: #fff; color: #000; }
+.seg .gap { width: 14px; } .seg > span { padding: 0 9px; } .seg > * + span:first-of-type { margin-left: 0; }
+.seg label { display: flex; align-items: center; gap: 6px; margin-left: 10px; }
+.seg input, .seg select { width: 74px; padding: 1px 6px; border: 1px solid var(--axis); background: #000; color: #fff; font: 11px var(--mono); } .seg select { width: 132px; }
+.sliders { flex: none; } .sl { font: 11px var(--mono); }
+.sl { grid-template-columns: minmax(0, 1.2fr) minmax(56px, 1fr) 62px; } .sl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet .tight td:first-child, .sheet .tight th:first-child { white-space: nowrap; max-width: 210px; min-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.tight th, .tight td { padding-left: 7px; padding-right: 7px; } .tight th { white-space: normal; vertical-align: bottom; } .low .tight td:first-child { white-space: nowrap; } .low .tight th, .low .tight td { padding-left: 5px; padding-right: 5px; } .tight .cut { max-width: 140px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.pb .tele { height: auto; max-height: 69px; } .pb .tele > div { margin-bottom: -1px; border-bottom: 1px solid var(--line); }
+
+.scr { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rule { flex: none; display: grid; grid-template-columns: 26px 1fr; align-items: center; border-bottom: 1px solid var(--axis); font: 17px var(--mono); }
+.rule > span { color: #fff; text-align: right; } .rule input { padding: 9px 8px 5px; border: 0; background: none; color: #fff; font: inherit; outline: none; min-width: 0; }
+.rule:focus-within { box-shadow: inset 0 0 0 1px #fff; } .rule p { grid-column: 2; margin: 0; padding: 0 8px 6px; font: 11px var(--mono); color: var(--ink3); min-height: 21px; }
+.rule p span { margin-right: 16px; } .rule p b { color: var(--ink2); font-weight: 500; } .rule .bad { position: relative; color: var(--warning); }
+.chips { border-bottom: 1px solid var(--line); position: relative; } .chips details { margin-left: auto; } .chips summary { cursor: pointer; color: var(--ink2); } .chips summary:hover { color: #fff; }
+.chips details div { position: absolute; right: 0; top: 100%; z-index: 9; width: min(760px, 100%); max-height: 300px; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); background: #000; border: 1px solid #fff; }
+.chips details button { border: 0; margin: 0; padding: 3px 9px; text-align: left; color: var(--ink3); } .chips details button b { color: #fff; }
+.scrb { flex: 1; min-height: 0; display: flex; } .scrb > section { flex: 1.15; min-width: 0; min-height: 0; display: flex; flex-direction: column; } .scrb > section + section { flex: 1; border-left: 1px solid var(--axis); }
+@container (max-width: 900px) { .scrb { flex-direction: column; } .scrb > section + section { border-left: 0; border-top: 1px solid var(--axis); } }
+@container (max-height: 520px) { .pb .tele { max-height: 34px; } .scroll.low, .short, .chips { display: none; } .sliders { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); padding: 2px 10px 4px; gap: 0 18px; } .two { flex: 3; } }
+@container (max-height: 420px) { .cap { display: none; } }
+@container (max-width: 520px) { .two.side { flex: 1.6; flex-direction: column; } .two.side > * + * { border-left: 0; } }
+
 /* Phones: one column, panels stacked, nothing wider than the screen. Last, so it wins over the rules above. */
 @media (max-width: 860px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -258,4 +313,5 @@ input[type="range"] { accent-color: var(--accent); min-width: 60px; }
   .mine input { width: 100%; min-width: 0; font-size: 16px; }
   .mine output, .mine p { grid-column: 1 / -1; }
   .scroll { overflow-x: auto; }
+  .panel:has(.two) { height: 780px; } .panel:has(.two.side) { height: 1040px; } .panel:has(.cap) { height: 900px; } .cap.two { height: 56%; } .panel:has(.scr) { height: 1150px; } .rule { font-size: 16px; }
 }

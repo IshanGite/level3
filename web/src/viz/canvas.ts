@@ -7,7 +7,7 @@ export const DAY = 864e5;
 export const ms = (d: unknown) => Date.parse(String(d).slice(0, 10) + "T00:00:00Z");
 export const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
 
 /** 256 colours between stops: one hue, dark to light, so brighter always means more. */
@@ -26,10 +26,13 @@ function ramp(stops: [number, string][]): Uint8Array {
 export const ICE = ramp([[0, "#000000"], [0.12, "#06182a"], [0.38, "#0c4470"], [0.64, "#2784c4"], [0.85, "#8acbf1"], [1, "#f3fbff"]]);
 /** Distress: how far below par, or how much equity is gone. */
 export const EMBER = ramp([[0, "#0c0a09"], [0.18, "#2c1309"], [0.42, "#74290c"], [0.68, "#d65f1f"], [0.87, "#ffb274"], [1, "#fff3e6"]]);
-export const at = (r: Uint8Array, t: number) => {
+export const rgb = (r: Uint8Array, t: number): RGB => {
   const i = Math.max(0, Math.min(255, Math.round(t * 255))) * 3;
-  return `rgb(${r[i]},${r[i + 1]},${r[i + 2]})`;
+  return [r[i], r[i + 1], r[i + 2]];
 };
+export const at = (r: Uint8Array, t: number) => `rgb(${rgb(r, t).join()})`;
+/** Gain or loss from -1 to 1: blue above, ember below, black at nothing. */
+export const swing = (t: number): RGB => (t >= 0 ? rgb(ICE, t * 0.85) : rgb(EMBER, -t * 0.85));
 
 export function useBox<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
   const ref = useRef<T>(null);
@@ -94,9 +97,10 @@ export function clip(g: CanvasRenderingContext2D, s: string, w: number): string 
   while (n > 1 && g.measureText(s.slice(0, n) + "…").width > w) n--;
   return s.slice(0, n) + "…";
 }
-/** 1, 2, 5, 10, 20, 50 … between two values. */
+/** 1, 2, 5, 10, 20, 50 … between two values; only the powers of ten once there are many. */
 export function logTicks(lo: number, hi: number): number[] {
+  const steps = hi / lo > 2000 ? [1] : [1, 2, 5];
   const out: number[] = [];
-  for (let e = Math.floor(Math.log10(lo)); 10 ** e <= hi; e++) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (v >= lo && v <= hi) out.push(v); }
+  for (let e = Math.floor(Math.log10(lo)); 10 ** e <= hi; e++) for (const m of steps) { const v = m * 10 ** e; if (v >= lo && v <= hi) out.push(v); }
   return out;
 }

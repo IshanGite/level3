@@ -24,6 +24,8 @@ import pytest
 import db
 
 CLAIMS = db.ROOT / "data/public/claims.parquet"
+LISTED = db.ROOT / "data/public/listed"
+CLOCKS = ("visible", "closes", "months", "facts", "owners", "metrics", "curves", "crossed")
 DAYS = ["2022-11-30", "2023-03-09", "2024-06-28", "2025-09-30", "2026-06-30"]
 
 PARAMS = {
@@ -49,15 +51,31 @@ PARAMS = {
 }
 
 
+# Screens over the listed-company tables: Apple (4:1 split in 2020), Nvidia (10:1 in 2024), Silicon Valley Bank (failed March 2023).
+FIRMS = [320193, 1045810, 719739]
+LISTED_PARAMS = {
+    "panel": [{}],
+    "stock": [dict(cik=c) for c in FIRMS],
+    "fa": [dict(cik=c) for c in FIRMS],
+    "own": [dict(cik=c) for c in FIRMS],
+    "inside": [dict(cik=c) for c in FIRMS],
+    "universe": [dict()],
+    "curve": [dict()],
+    "crossover": [dict(asset=""), dict(asset="share:figma")],
+}
+
+
 def test_every_screen_is_covered():
-    assert set(PARAMS) == set(db.SCREENS)
+    assert set(PARAMS) | set(LISTED_PARAMS) == set(db.SCREENS)
+    assert not set(PARAMS) & set(LISTED_PARAMS)
 
 
 @pytest.mark.parametrize("name", db.SCREENS)
 def test_screens_read_only_through_the_clock(name):
     sql = re.sub(r"--[^\n]*", "", (db.SQL / f"{name}.sql").read_text())
-    assert "visible(:day)" in sql
-    assert not re.search(r"\b(from|join)\s+claims\b", sql, re.I), "screen reads claims without the clock"
+    assert re.search(rf"\b({'|'.join(CLOCKS)})\(:day\)", sql)
+    assert not re.search(r"\b(from|join)\s+(claims|t_\w+)\b", sql, re.I), "screen reads a table without the clock"
+    assert not re.search(rf"\b({'|'.join(CLOCKS)})\((?!:day\))", sql), "the clock must be set to the day asked for"
     assert "read_parquet" not in sql
 
 
@@ -95,7 +113,7 @@ def files(tmp_path_factory):
 
 
 @pytest.mark.parametrize("day", DAYS)
-@pytest.mark.parametrize("name", db.SCREENS)
+@pytest.mark.parametrize("name", sorted(PARAMS))
 def test_no_screen_sees_a_later_filing(files, name, day):
     cut, poisoned = files[day]
     a, b = db.connect(cut), db.connect(poisoned)
@@ -119,6 +137,55 @@ def test_the_check_has_teeth(files, name):
         sql, values = db.bind(leaky, {"day": day, **p})
         results.append(canon(con.execute(sql, values).fetchall()))
     assert results[0] != results[1]
+
+
+# The same proof for listed companies: every table cut at the day, against the cut plus wrong rows dated the day after.
+WRONG = {
+    "t_close": "close * 1000 AS close, factor * 7 AS factor",
+    "t_month": "close * 1000 AS close, factor * 7 AS factor",
+    "t_fact": "value * 1000 AS value, 'poison-' || accession AS accession",
+    "t_owner": "shares * 1000 AS shares, 'poison-' || accession AS accession",
+    "t_metric": "revenue * 1000 AS revenue, shares * 1000 AS shares, shares_factor * 7 AS shares_factor",
+    "t_curve": "yield + 50 AS yield",
+    "t_cross": "entry * 1000 AS entry, 'poison-' || accession_after AS accession_after",
+}
+
+
+@pytest.fixture(scope="module")
+def tables():
+    con = db.connect(CLAIMS, LISTED)
+    for t in ("t_close", "t_fact", "t_owner"):
+        con.execute(f"DELETE FROM {t} WHERE cik NOT IN (SELECT unnest(?))", [FIRMS])
+    con.execute("CREATE SCHEMA full_copy")
+    for t in db.LISTED:
+        con.execute(f"CREATE TABLE full_copy.{t} AS SELECT * FROM main.{t}")
+    return con
+
+
+def listed_answers(con, name, day, poison, sql=None):
+    for t in db.LISTED:
+        con.execute(f"TRUNCATE main.{t}")
+        con.execute(f"INSERT INTO main.{t} SELECT * FROM full_copy.{t} WHERE known_since <= DATE '{day}'")
+        if poison:
+            con.execute(f"INSERT INTO main.{t} SELECT * REPLACE (DATE '{day}' + 1 AS known_since, {WRONG[t]}) FROM full_copy.{t}")
+    out = []
+    for p in LISTED_PARAMS[name]:
+        q, values = db.bind(sql or (db.SQL / f"{name}.sql").read_text(), {"day": day, **p})
+        out.append(canon(con.execute(q, values).fetchall()))
+    return out
+
+
+@pytest.mark.parametrize("day", DAYS)
+@pytest.mark.parametrize("name", sorted(LISTED_PARAMS))
+def test_no_listed_screen_sees_a_later_filing(tables, name, day):
+    assert listed_answers(tables, name, day, False) == listed_answers(tables, name, day, True)
+
+
+@pytest.mark.parametrize("name", sorted(LISTED_PARAMS))
+def test_the_listed_check_has_teeth(tables, name):
+    """Move the clock on one day and the wrong rows must show."""
+    leaky = re.sub(r"\(:day\)", "(CAST(:day AS DATE) + 1)", (db.SQL / f"{name}.sql").read_text())
+    assert listed_answers(tables, name, "2025-09-30", False, leaky) != listed_answers(tables, name, "2025-09-30", True, leaky)
 
 
 def test_no_claim_is_public_before_its_date():

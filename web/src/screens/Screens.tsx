@@ -390,8 +390,8 @@ export function HelpScreen({ setMeta }: { setMeta: (m: string) => void }) {
   useMeta(setMeta, "");
   return (
     <div className="help">
-      <p>Level 3 is a terminal for things with no market price: banks' hidden bond losses, private loans, private company shares.
-        Every figure comes from a public SEC filing and carries the day it became public. One clock decides what exists: drag it and
+      <p>Level 3 covers things with no market price (private loans, private company shares, banks' hidden bond losses) and the listed companies and interest rates they are measured against.
+        Every figure comes from a public US government file and carries the day it became public. One clock decides what exists: drag it and
         every panel shows only what an investor could have read that day.</p>
       <table><tbody>
         {[
@@ -408,14 +408,26 @@ export function HelpScreen({ setMeta }: { setMeta: (m: string) => void }) {
           ["FUND <name>", "One lender group or fund against everyone else on the same assets."],
           ["TAPE [BANK | LOAN | SHARE]", "Every claim public by the clock, newest first."],
           ["REPLAY [BANK | LOAN]", "Five assets with the future hidden. Rank them, lock it in, then roll the clock forward and score against a simple rule."],
+          ["STOCK <ticker or name>", "A listed company's price, market value and multiples, using only the accounts filed by the clock. The tabs lead to everything below."],
+          ["FA <company>", "Income statement, balance sheet and cash flow by quarter or year. ▲ marks a figure the company later changed. Click any figure for the filing behind it."],
+          ["VALUE <company>", "What growth would today's price need? A cash-flow model you can move, solved for every growth and margin at once, and 20,000 random futures."],
+          ["PEERS | OWN | INSIDE <company>", "The company against its industry; the funds that hold it and what they bought or sold; what its directors paid with their own money."],
+          ["DEFAULT <company>", "The chance it cannot pay its debts within a year, worked out from its share price, every week."],
+          ["OPTION <company>", "Price an option, see its profit at every share price and day, or type a price and read the volatility it assumes."],
+          ["SCREEN <rule>", "Write any rule. It is compiled and tested on every company today, then replayed over every month end since 2019. Example: SCREEN cap > 1B and roe > 15% and pe < industry(pe) BY roe"],
+          ["CROSSOVER", "What funds said a private company was worth, against the price when it listed."],
+          ["CURVE", "US Treasury yields on any day, with the zero and forward rates inside them."],
+          ["BOND 1.5% 10 BOUGHT 2021-06-30", "Any Treasury bond, priced on any day since it was bought."],
           ["… ASOF 2023-03-09", "Any command can move the clock."],
         ].map(([c, d]) => <tr key={c}><td><code>{c}</code></td><td>{d}</td></tr>)}
       </tbody></table>
       <p style={{ marginTop: 12 }}>
-        <kbd>1</kbd>–<kbd>7</kbd> desks · <kbd>/</kbd> command line · <kbd>Enter</kbd> run in this panel · <kbd>Shift</kbd>+<kbd>Enter</kbd> open beside it ·{" "}
+        <kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> desks · <kbd>/</kbd> command line · <kbd>Enter</kbd> run in this panel · <kbd>Shift</kbd>+<kbd>Enter</kbd> open beside it ·{" "}
         <kbd>[</kbd> <kbd>]</kbd> clock ± 1 month · <kbd>{"{"}</kbd> <kbd>{"}"}</kbd> ± 1 year · <kbd>↑</kbd> <kbd>↓</kbd> rows · <kbd>Enter</kbd> on a row drills in.
         The URL holds the clock and the layout: copy it to share this exact view.
       </p>
+      <p>Share prices are daily closes from the SEC's fails-to-deliver files, which arrive a few weeks late, so they end on 27 November 2026. A day with no fails has no price: gaps are drawn as gaps.
+        Company names and tickers are the latest ones, whatever the clock says. There are no live quotes, because exchanges charge for those. Information, not advice.</p>
       <p className="src" style={{ color: "#93a0aa" }}>
         How the clock is enforced: every screen is a SQL file that reads only <code>visible(:day)</code>. A test copies every claim to the day after the clock with its value ×1000,
         and requires each screen's answer to be unchanged; copies of the screens with the clock removed must fail it.

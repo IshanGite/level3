@@ -2,7 +2,7 @@
 // with the clock. All of it round-trips through the URL hash, so a pasted link reopens the
 // exact view and date.
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { screen, need, saved, type Kind, type Frame } from "./db";
+import { screen, need, saved, type Slice, type Frame } from "./db";
 import type { Param } from "./sql";
 
 export const FIRST_DAY = "2019-01-01";
@@ -31,6 +31,12 @@ export const DESKS: Desk[] = [
     layout: "R66(p1:REWIND,C50(p2:BOOK%20databricks,p3:BOOK%20medallia))" },
   { key: "7", name: "WORTH", what: "You own shares in a private company: what are they worth?", day: TODAY,
     layout: "R50(p1:WORTH%20databricks,p2:FIRST)" },
+  { key: "8", name: "COMPANY", what: "One listed company: price, accounts, value and owners", day: TODAY,
+    layout: "R52(C56(p1:STOCK%20NVDA,p2:FA%20NVDA),C56(p3:VALUE%20NVDA,p4:OWN%20NVDA))" },
+  { key: "9", name: "SCREEN", what: "Type a rule and replay it over every listed company since 2019", day: TODAY,
+    layout: "p1:SCREEN%20cap%20%3E%201B%20and%20roe%20%3E%2015%25%20and%20rank%28fcf_yield%29%20%3E%200.8" },
+  { key: "0", name: "RATES", what: "The bonds that sank Silicon Valley Bank, priced any day", day: "2023-03-09",
+    layout: "R50(p1:CURVE,C50(p2:BOND%201.5%25%2010%20BOUGHT%202021-06-30,p3:MARK%20bank%3A719739))" },
 ];
 
 const subs = new Set<() => void>();
@@ -94,7 +100,8 @@ export function resize(path: string, ratio: number): void {
 
 // #d=2022-11-30&f=p1&l=<layout>  where layout is compact: R55(p1:BANK,C50(...,...))
 export function encodeLayout(n: Node): string {
-  if (!isSplit(n)) return `${n.id}:${encodeURIComponent(n.cmd)}`;
+  // A SCREEN rule has brackets of its own, and encodeURIComponent leaves those alone.
+  if (!isSplit(n)) return `${n.id}:${encodeURIComponent(n.cmd).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))}`;
   return `${n.dir === "row" ? "R" : "C"}${Math.round(n.ratio * 100)}(${encodeLayout(n.a)},${encodeLayout(n.b)})`;
 }
 export function decodeLayout(s: string): Node {
@@ -150,11 +157,11 @@ export type Result = { frame: Frame | null; day: string; ms: number; error?: str
  * replace each other in a one-slot queue, and an answer for an old input is never shown over
  * a newer one. Dragging the clock therefore never paints a stale panel.
  */
-type Job = { key: string; name: string; kinds: Kind[]; params: Record<string, Param> };
+type Job = { key: string; name: string; kinds: Slice[]; params: Record<string, Param> };
 
 /** The answers behind a panel, by SQL file name, so the panel can offer them as CSV. */
 export const Answers = createContext<Map<string, Frame>>(new Map());
-export function useScreen(name: string | null, kinds: Kind[], params: Record<string, Param>): Result | null {
+export function useScreen(name: string | null, kinds: Slice[], params: Record<string, Param>): Result | null {
   const [res, setRes] = useState<Result | null>(null);
   const key = name ? `${name}|${kinds.join()}|${JSON.stringify(params)}` : "";
   const answers = useContext(Answers);

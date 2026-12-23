@@ -13,11 +13,20 @@
 //   FUND <name>                one lender group or fund against everyone else
 //   TAPE [BANK|LOAN|SHARE]     every claim public by the clock, newest first
 //   REPLAY [BANK|LOAN]         rank five with the future hidden, then roll the clock
+//   STOCK | FA | VALUE | PEERS | OWN | INSIDE | DEFAULT | OPTION <company>    one listed company, by ticker or name
+//   SCREEN <rule> [BY field [ASC]]   every listed company against a rule, now and at every month end since 2019
+//   CURVE                      the Treasury curve on the clock's day
+//   BOND [1.5%] [10] [BOUGHT <yyyy-mm-dd>]   a Treasury bond, and what it did after the day it was bought
+//   CROSSOVER                  what private funds said a company was worth, against what the market then paid
 //   HELP
 //
 // Any command may end with ASOF <yyyy-mm-dd>, which moves the shared clock.
 
-export type Verb = "FIRST" | "WORTH" | "REWIND" | "BOOK" | "WALL" | "CROSS" | "BANK" | "MARK" | "DEAL" | "GAP" | "FUND" | "TAPE" | "REPLAY" | "HELP";
+export type Verb = "FIRST" | "WORTH" | "REWIND" | "BOOK" | "WALL" | "CROSS" | "BANK" | "MARK" | "DEAL" | "GAP" | "FUND" | "TAPE" | "REPLAY" | "HELP"
+  | Firm | "SCREEN" | "CURVE" | "BOND" | "CROSSOVER";
+/** Commands about one listed company. */
+export type Firm = "STOCK" | "FA" | "VALUE" | "PEERS" | "OWN" | "INSIDE" | "DEFAULT" | "OPTION";
+export const FIRMS: string[] = ["STOCK", "FA", "VALUE", "PEERS", "OWN", "INSIDE", "DEFAULT", "OPTION"];
 export type Cmd =
   | { verb: "BANK"; minAssets: number }
   | { verb: "MARK"; query: string }
@@ -32,7 +41,12 @@ export type Cmd =
   | { verb: "FUND"; query: string }
   | { verb: "TAPE"; kind: "all" | "bank" | "loan" | "share" }
   | { verb: "REPLAY"; kind: "bank" | "loan" }
-  | { verb: "HELP" };
+  | { verb: "HELP" }
+  | { verb: Firm; query: string }
+  | { verb: "SCREEN"; rule: string; by: string; up: boolean }
+  | { verb: "CURVE" }
+  | { verb: "BOND"; coupon: number | null; years: number; bought: string | null }
+  | { verb: "CROSSOVER" };
 
 export type Parsed = { cmd: Cmd; asof?: string; text: string } | { error: string };
 
@@ -50,6 +64,18 @@ export const VERBS: { verb: Verb; args: string; does: string }[] = [
   { verb: "FUND", args: "<name>", does: "One lender group or fund against everyone else's value" },
   { verb: "TAPE", args: "[BANK | LOAN | SHARE]", does: "Every claim public by the clock, newest filing first" },
   { verb: "REPLAY", args: "[BANK | LOAN]", does: "Rank five with the future hidden, then roll the clock forward" },
+  { verb: "STOCK", args: "<company>", does: "A listed company's price, and its valuation from the accounts public each day" },
+  { verb: "FA", args: "<company>", does: "Its accounts, line by line. Click a figure for the filing; restated ones are marked" },
+  { verb: "VALUE", args: "<company>", does: "What it is worth from its cash flows, and the growth its price assumes" },
+  { verb: "PEERS", args: "<company>", does: "Its closest companies by industry and size, side by side" },
+  { verb: "OWN", args: "<company>", does: "Its largest holders, and who bought or sold" },
+  { verb: "INSIDE", args: "<company>", does: "Shares its directors and executives bought or sold on the market" },
+  { verb: "DEFAULT", args: "<company>", does: "The chance it defaults, worked out from its share price and debt" },
+  { verb: "OPTION", args: "<company>", does: "Price an option on it: every price, every day to expiry" },
+  { verb: "SCREEN", args: "<rule> [BY field]", does: "Any rule, compiled in your browser and replayed over the market since 2019" },
+  { verb: "CROSSOVER", args: "", does: "What funds said a private company was worth, against what the market then paid" },
+  { verb: "CURVE", args: "", does: "The Treasury curve on any day, with zero and forward rates" },
+  { verb: "BOND", args: "[1.5%] [10] [BOUGHT 2021-06-30]", does: "Price a Treasury bond, or follow one from the day it was bought" },
   { verb: "HELP", args: "", does: "Commands and keys" },
 ];
 
@@ -63,7 +89,7 @@ function money(s: string): number | null {
 
 export function parse(input: string): Parsed {
   let words = input.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return { error: "Type a command, e.g. BANK or MARK medallia" };
+  if (!words.length) return { error: "Type a command, e.g. STOCK NVDA or MARK medallia" };
   let asof: string | undefined;
   const at = words.findIndex((w) => w.toUpperCase() === "ASOF");
   if (at >= 0) {
@@ -128,12 +154,34 @@ export function parse(input: string): Parsed {
       if (!["", "BANK", "LOAN"].includes(up)) return { error: "REPLAY BANK or REPLAY LOAN" };
       cmd = { verb, kind: up === "LOAN" ? "loan" : "bank" };
       break;
+    case "STOCK": case "FA": case "VALUE": case "PEERS": case "OWN": case "INSIDE": case "DEFAULT": case "OPTION":
+      if (!arg) return { error: `${verb} needs a company, e.g. ${verb} NVDA` };
+      cmd = { verb, query: arg };
+      break;
+    case "SCREEN": {
+      const m = /^(.*?)(?:\s+by\s+([a-z_]+)(?:\s+(asc|desc))?)?$/i.exec(arg)!;
+      cmd = { verb, rule: m[1].trim() || "cap > 10B", by: (m[2] ?? "cap").toLowerCase(), up: m[3]?.toLowerCase() === "asc" };
+      break;
+    }
+    case "CURVE":
+    case "CROSSOVER":
+      if (arg) return { error: `${verb} takes nothing` };
+      cmd = { verb };
+      break;
+    case "BOND": {
+      const cut = rest.findIndex((w) => w.toUpperCase() === "BOUGHT"), bought = cut >= 0 ? rest[cut + 1] ?? "" : null;
+      const nums = cut >= 0 ? rest.slice(0, cut) : rest, coupon = nums.find((w) => w.endsWith("%")), years = nums.find((w) => /^\d+(\.5)?$/.test(w));
+      if (nums.length !== +!!coupon + +!!years || (coupon && !/^\d+(\.\d+)?%$/.test(coupon)) || (years && !(Number(years) >= 1 && Number(years) <= 30)) || (bought !== null && (!DATE.test(bought) || Number.isNaN(Date.parse(bought)))))
+        return { error: "BOND 1.5% 10 or BOND 1.5% 10 BOUGHT 2021-06-30 (1 to 30 years)" };
+      cmd = { verb, coupon: coupon ? parseFloat(coupon) / 100 : null, years: years ? Number(years) : 10, bought };
+      break;
+    }
     case "HELP":
     case "?":
       cmd = { verb: "HELP" };
       break;
     default:
-      return { error: `Unknown command ${words[0]}. Try REWIND, WORTH, FIRST, BOOK, WALL, CROSS, BANK, MARK, DEAL, GAP, FUND, TAPE, REPLAY or HELP` };
+      return { error: `Unknown command ${words[0]}. Try REWIND, WORTH, FIRST, BOOK, WALL, CROSS, BANK, MARK, DEAL, GAP, FUND, TAPE, REPLAY, STOCK, FA, VALUE, PEERS, OWN, INSIDE, DEFAULT, OPTION, SCREEN, CROSSOVER, CURVE, BOND or HELP` };
   }
   return { cmd, asof, text: [words[0].toUpperCase(), ...rest].join(" ") };
 }

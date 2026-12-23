@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open as openDb, loadBoot, boot, type Frame } from "./db";
 import { loadDirectory, nameOf, suggest } from "./directory";
-import { parse, VERBS, type Cmd } from "./commands";
+import { FIRMS, parse, VERBS, type Cmd } from "./commands";
 import { Answers, useAppState, set, get, setCmd, split, close, resize, panels, isSplit, openDesk, encodeLayout, DESKS, type Node, type Panel } from "./state";
 import { Clock, stepClock } from "./Clock";
 import { BankScreen, MarkScreen, GapScreen, FundScreen, TapeScreen, HelpScreen, type Open } from "./screens/Screens";
@@ -15,13 +15,21 @@ import { WorthScreen } from "./screens/Worth";
 import { RewindScreen } from "./rewind/Rewind";
 import { RunningTape } from "./viz/Tape";
 import { csv, download } from "./csv";
+import { findCompany, loadCompanies, suggestCompany, industry, useCompanies } from "./listed/companies";
+import { FirmScreen } from "./listed/Firm";
+import { ScreenScreen } from "./listed/Screen";
+import { BondScreen, CurveScreen } from "./listed/Rates";
+import { CrossoverScreen } from "./listed/Crossover";
+
+/** Commands that take a name, so the first suggestion can stand in for a half-typed one. */
+const NAMED = ["MARK", "BOOK", "FUND", "WORTH", ...FIRMS];
 
 export function App() {
   const [msg, setMsg] = useState<string | null>("Opening…");
   useEffect(() => {
     // Saved answers paint the opening screen; the database engine follows once that is on screen.
     Promise.all([loadBoot(), loadDirectory()])
-      .then(() => { setMsg(null); setTimeout(() => openDb().catch((e) => setMsg(`The database could not start: ${e}`)), 400); })
+      .then(() => { setMsg(null); setTimeout(() => { openDb().catch((e) => setMsg(`The database could not start: ${e}`)); loadCompanies().catch(() => {}); }, 400); })
       .catch((e) => setMsg(`Could not start: ${e}`));
   }, []);
   return <div className="app">{msg ? <><Top ready={false} /><div /><div className="boot">{msg}</div></> : <Ready />}</div>;
@@ -97,6 +105,7 @@ function CommandLine() {
   const [err, setErr] = useState("");
   const [pick, setPick] = useState(0);
   const [openList, setOpenList] = useState(false);
+  const listed = useCompanies(FIRMS.includes(text.trimStart().split(/\s+/)[0]?.toUpperCase() ?? ""));
   const input = useRef<HTMLInputElement>(null);
 
   const sugs: Sug[] = useMemo(() => {
@@ -106,13 +115,16 @@ function CommandLine() {
       return VERBS.filter((v) => v.verb.startsWith(verb)).map((v) => ({ label: `${v.verb} ${v.args}`.trim(), hint: v.does, kind: "command", apply: `${v.verb} ` }));
     }
     const rest = words.slice(1).join(" ").replace(/\s+ASOF.*$/i, "");
-    if ((["MARK", "BOOK", "FUND", "WORTH"].includes(verb)) && rest) {
+    if (FIRMS.includes(verb) && rest) {
+      return suggestCompany(s.day, rest).map((c) => ({ label: c.name, hint: industry(c.sic), kind: c.ticker, apply: `${verb} ${c.ticker}` }));
+    }
+    if (NAMED.includes(verb) && rest) {
       return suggest(s.day, rest, verb === "FUND" ? "holders" : "assets").map((e) => ({
         label: e.name, hint: `${e.label} · ${e.size.toLocaleString("en-US")} claims · public since ${e.first}`, kind: e.kind, apply: `${verb} ${e.key}`,
       }));
     }
     return [];
-  }, [text, s.day]);
+  }, [text, s.day, listed]);
 
   const run = (line: string, side: boolean) => {
     const p = parse(line);
@@ -136,7 +148,7 @@ function CommandLine() {
       e.preventDefault();
       const words = text.trim().split(/\s+/);
       const asof = /\sASOF\s+\S+$/i.exec(text)?.[0] ?? "";
-      const needsName = ["MARK", "BOOK", "FUND", "WORTH"].includes(words[0]?.toUpperCase()) && words.length > 1 && sugs.length && !words[1].includes(":");
+      const needsName = NAMED.includes(words[0]?.toUpperCase()) && words.length > 1 && sugs.length && !words[1].includes(":");
       run(needsName ? sugs[pick].apply + asof : text, e.shiftKey);
     }
   };
@@ -144,7 +156,7 @@ function CommandLine() {
   return (
     <div className="cmdline">
       <input id="cmd" ref={input} value={text} spellCheck={false} autoComplete="off"
-        placeholder={"BOOK spacex  ·  FUND blackstone  ·  HELP"}
+        placeholder={"STOCK nvidia  ·  BOOK spacex  ·  SCREEN roe > 20% and pe < 15  ·  HELP"}
         aria-label="Command line" aria-autocomplete="list" aria-expanded={openList && sugs.length > 0}
         onChange={(e) => { setText(e.target.value); setPick(0); setOpenList(true); setErr(""); }}
         onFocus={() => setOpenList(true)} onBlur={() => setTimeout(() => setOpenList(false), 150)} onKeyDown={key} />
@@ -217,9 +229,11 @@ function PanelView({ panel, day, focused }: { panel: Panel; day: string; focused
     else split(panel.id, "row", c);
   }, [panel.id]);
   const answers = useMemo(() => new Map<string, Frame>(), [panel.cmd]);
-  const save = () => answers.forEach((f, name) => download(`level3-${name}-${day}.csv`, csv(f)));
-  const props = { day, open, setMeta };
-  const title = cmd ? titleOf(cmd) : panel.cmd;
+  const save = () => answers.forEach((f, name) => f.n <= 50_000 && download(`level3-${name}-${day}.csv`, csv(f)));
+  const self = useCallback((c: string) => setCmd(panel.id, c), [panel.id]);
+  const props = { day, open, setMeta, self };
+  useCompanies(!!cmd && FIRMS.includes(cmd.verb));
+  const title = cmd ? titleOf(cmd, day) : panel.cmd;
   return (
     <section className={`panel${focused ? " focus" : ""}`} onPointerDownCapture={() => { if (!focused) set({ focus: panel.id }); }} aria-label={panel.cmd}>
       <header className="ph">
@@ -243,18 +257,23 @@ function PanelView({ panel, day, focused }: { panel: Panel; day: string; focused
           : cmd.verb === "WORTH" ? <WorthScreen {...props} cmd={cmd} />
           : cmd.verb === "REWIND" ? <RewindScreen {...props} />
           : cmd.verb === "CROSS" ? <CrossScreen day={day} open={open} setMeta={setMeta} />
-          : cmd.verb === "DEAL" ? <DealScreen key={cmd.query} day={day} setMeta={setMeta} self={(c) => setCmd(panel.id, c)} cmd={cmd} />
+          : cmd.verb === "DEAL" ? <DealScreen key={cmd.query} day={day} setMeta={setMeta} self={self} cmd={cmd} />
           : cmd.verb === "GAP" ? <GapScreen {...props} cmd={cmd} />
           : cmd.verb === "FUND" ? <FundScreen key={cmd.query} {...props} cmd={cmd} />
           : cmd.verb === "TAPE" ? <TapeScreen {...props} cmd={cmd} />
           : cmd.verb === "REPLAY" ? <ReplayScreen {...props} cmd={cmd} />
-          : <HelpScreen setMeta={setMeta} />}
+          : cmd.verb === "SCREEN" ? <ScreenScreen {...props} cmd={cmd} />
+          : cmd.verb === "CURVE" ? <CurveScreen {...props} />
+          : cmd.verb === "BOND" ? <BondScreen key={`${cmd.coupon} ${cmd.years} ${cmd.bought}`} {...props} cmd={cmd} />
+          : cmd.verb === "CROSSOVER" ? <CrossoverScreen {...props} />
+          : cmd.verb === "HELP" ? <HelpScreen setMeta={setMeta} />
+          : <FirmScreen key={cmd.query} {...props} cmd={cmd} />}
       </div></Answers.Provider>
     </section>
   );
 }
 
-function titleOf(c: Cmd): string {
+function titleOf(c: Cmd, day: string): string {
   switch (c.verb) {
     case "BANK": return c.minAssets ? `Hidden bond losses · banks over $${c.minAssets / 1e9}B` : "Hidden bond losses · all banks";
     case "MARK": return nameOf(c.query);
@@ -270,5 +289,10 @@ function titleOf(c: Cmd): string {
     case "TAPE": return c.kind === "all" ? "Every claim" : c.kind === "bank" ? "Bond figures from banks and companies" : `Every ${c.kind} claim`;
     case "REPLAY": return `Replay · ${c.kind === "bank" ? "banks" : "loans"}`;
     case "HELP": return "Help";
+    case "SCREEN": return "Every listed company, then and now";
+    case "CURVE": return "US Treasury yields";
+    case "BOND": return `${c.coupon == null ? "Treasury bond" : `${+(c.coupon * 100).toFixed(3)}% Treasury`}, ${c.years} years${c.bought ? `, bought ${c.bought}` : ""}`;
+    case "CROSSOVER": return "Private price against the first public price";
+    default: return findCompany(day, c.query)?.name ?? c.query.toUpperCase();
   }
 }

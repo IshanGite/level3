@@ -30,11 +30,18 @@ def bind(sql: str, params: dict) -> tuple[str, list]:
     return "".join(out), values
 
 
-def connect(claims: str | pathlib.Path | None = None) -> duckdb.DuckDBPyConnection:
+# Which files under data/public/listed fill which table. web/src/db.ts loads the same files, one slice at a time.
+LISTED = {"t_close": "price-*", "t_fact": "facts-*", "t_owner": "owners-*", "t_metric": "metrics", "t_month": "months", "t_curve": "curve", "t_cross": "crossover"}
+
+
+def connect(claims: str | pathlib.Path | None = None, listed: str | pathlib.Path | None = None) -> duckdb.DuckDBPyConnection:
+    """Open the claims file and, when a folder is given, the listed-company files in it."""
     con = duckdb.connect()
     path = pathlib.Path(claims or ROOT / "data/public/claims.parquet")
     con.execute(f"CREATE VIEW claims AS SELECT * FROM read_parquet('{path.as_posix()}')")
     con.execute((SQL / "visible.sql").read_text())
+    for table, name in LISTED.items() if listed else ():
+        con.execute(f"INSERT INTO {table} BY NAME SELECT * FROM read_parquet('{pathlib.Path(listed).as_posix()}/{name}.parquet')")
     return con
 
 

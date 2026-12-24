@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "engine": "cd ../engine && cargo test --release && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/waterfall.wasm ../web/src/waterfall/ && cd ../rewind && cargo test --release && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/rewind.wasm ../web/src/rewind/ && cd ../pricer && cargo test --release && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/pricer.wasm ../web/src/pricer/",
+    "engine": "cd ../engine && cargo test --release && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/waterfall.wasm ../web/src/waterfall/ && cd ../rewind && cargo test --release && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/rewind.wasm ../web/src/rewind/ && cd ../pricer && cargo test --release && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/pricer.wasm ../web/src/pricer/ && cd ../shock && cargo test --release && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/shock.wasm ../web/src/shock/ && cd ../today && cargo test --release && cargo build --release --lib --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/today.wasm ../web/src/today/ && cd .. && sh risk/build.sh && sh risk/build.sh wasm && sh buyout/build.sh && sh buyout/build.sh wasm && sh universe/build.sh",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run"

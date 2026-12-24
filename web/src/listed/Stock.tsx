@@ -44,8 +44,7 @@ export function Stock({ day, open, setMeta, c }: FirmProps) {
   return (
     <>
       <Note>
-        <b>{c.name} · {industry(c.sic)}.</b> The lower chart divides each day's market value by the accounts that were public that day, not by figures published later, so it shows what investors were looking at.
-        <b> Click any day to move the whole terminal there.</b> Prices are the closes in the SEC's fails-to-deliver files, adjusted for splits known by the clock. The SEC posts those files weeks late, so the newest price here is weeks old. Days with no fails have no price.
+        <b>{c.name} · {industry(c.sic)}. Click any day to move the whole terminal there.</b> The lower chart divides each day's market value by the accounts that were public that day, not by figures published later, so it shows what investors were looking at. Prices are the closes in the SEC's fails-to-deliver files, adjusted for splits known by the clock. The SEC posts those files weeks late, so the newest price here is weeks old. Days with no fails have no price.
       </Note>
       {stale > 45 && <div className="note warn">▲ The last price is from {longDate(t.day[z])}, {stale} days before the clock.</div>}
       <div className="tele">

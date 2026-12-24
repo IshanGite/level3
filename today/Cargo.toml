@@ -1,0 +1,18 @@
+[package]
+name = "today"
+version = "0.1.0"
+edition = "2021"
+description = "What a private company or loan is probably worth today, from late and disagreeing filings. No dependencies."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[[bin]]
+name = "fit"
+path = "src/main.rs"

@@ -1,5 +1,6 @@
 // REWIND: the whole private market on any day, as it was publicly known then. Press play and watch
 // four years of opinions arrive, move and expire.
+import { beam, plate } from "../viz/light";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { set, TODAY } from "../state";
 import type { Open } from "../screens/Screens";
@@ -94,7 +95,7 @@ function View({ r, day, open, setMeta }: { r: Rewind; day: string; open: Open; s
   }, [r, now, w, h, b, lost]);
 
   useDraw(over, w, h, (g) => {
-    g.font = `10px ${FONT}`;
+    g.font = `11px ${FONT}`;
     const row = (y: number, label: string, strong = false) => {
       g.fillStyle = strong ? "#ffffff30" : "#ffffff14"; g.fillRect(L, Math.round(y), pw, 1);
       g.fillStyle = INK.mid; g.textAlign = "right"; g.fillText(label, L - 5, y);
@@ -119,7 +120,7 @@ function View({ r, day, open, setMeta }: { r: Rewind; day: string; open: Open; s
     [b.loan, b.share].forEach(([top, high], k) => {
       const most = Math.max(...bins[k], 1), rh = high / 48;
       g.fillStyle = k ? "#2784c4" : "#d65f1f";
-      bins[k].forEach((v, i) => v && g.fillRect(L + pw + 6, top + i * rh, Math.max(1, Math.sqrt(v / most) * (PROFILE - 14)), Math.max(1, rh - 1)));
+      bins[k].forEach((v, i) => v && beam(g, L + pw + 6, L + pw + 6 + Math.max(2, Math.sqrt(v / most) * (PROFILE - 14)), top + (i + 0.5) * rh, Math.max(1, Math.round(rh - 3)), k ? "#338ced" : "#e76624"));
     });
     g.fillStyle = INK.low; g.textAlign = "right"; g.fillText("$ HELD, √ SCALE", w - 6, 8);
 
@@ -157,7 +158,7 @@ function View({ r, day, open, setMeta }: { r: Rewind; day: string; open: Open; s
     ];
     const tw = 304, th = 30 + lines.length * 13, tx = hit.x + tw + 14 > w ? hit.x - tw - 12 : hit.x + 12, ty = Math.max(2, Math.min(hit.y - 20, strip - th - 8));
     g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath(); g.arc(hit.x, hit.y, 6, 0, 7); g.stroke();
-    g.fillStyle = "#000"; g.fillRect(tx, ty, tw, th); g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+    plate(g, tx, ty, tw, th); g.lineWidth = 1;
     g.fillStyle = INK.hi; g.textAlign = "left"; g.fillText(clip(g, `${hit.name}${hit.cls ? ` · ${hit.cls}` : ""}`, tw - 16), tx + 8, ty + 12);
     lines.forEach(([a, v], i) => {
       const y = ty + 28 + i * 13;

@@ -12,7 +12,7 @@ export function RunningTape({ day, open }: { day: string; open: (cmd: string) =>
       <button key={`${copy}${str(r.asset)}`} tabIndex={copy ? -1 : 0} aria-hidden={copy > 0} onClick={() => open(`BOOK ${str(r.asset)}`)}
         title={`${str(r.asset_name)}: how far the typical holder moved its value from its own previous period. ${str(r.holders)} holders.`}>
         <b>{str(r.asset).split(":")[1].toUpperCase().slice(0, 22)}</b> {r.kind === "loan" ? price(r.value) : sharePrice(r.value)}{" "}
-        <i className={flat ? "" : c > 0 ? "up" : "dn"}>{flat ? "■" : c > 0 ? "▲" : "▼"} {signedPct(c)}</i>
+        <i className={flat ? "" : c > 0 ? "up" : "dn"}>{!flat && <svg width="7" height="8" viewBox="0 0 7 8" aria-hidden="true"><path d={c > 0 ? "M1 7L3.500 1 6 7" : "M1 1l2.500 6L6 1"} fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>}{signedPct(c)}</i>
       </button>
     );
   });

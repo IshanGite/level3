@@ -1,0 +1,18 @@
+[package]
+name = "shock"
+version = "0.1.0"
+edition = "2021"
+description = "Losses spreading through lending funds, and the smallest set of failures that breaks them, with a proof. No dependencies."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[[bin]]
+name = "break"
+path = "src/main.rs"

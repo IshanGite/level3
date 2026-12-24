@@ -1,5 +1,6 @@
 // CROSS: every lender against every other lender on the loans they share. Then the harder question:
 // if one of them is right, what do the others lose?
+import { beam, brackets, plate } from "./light";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { took, useScreen } from "../state";
 import type { Open } from "../screens/Screens";
@@ -60,54 +61,57 @@ export function CrossScreen({ day, open, setMeta }: { day: string; open: Open; s
   useEffect(() => setMeta(res?.frame ? `${lenders.length} lenders · ${loans} shared loans · ${took(res.ms)}` : ""), [res, lenders, loans, setMeta]);
 
   const n = lenders.length, NAME = 112, TOP = 8, SIDE = Math.max(190, Math.min(330, w * 0.4));
-  const c = Math.max(4, Math.min((w - SIDE - NAME - 16) / Math.max(1, n), (h - TOP - 8) / Math.max(1, n), 22)), gx = NAME, end = NAME + c * n;
-  const col = mouse ? Math.floor((mouse.x - gx) / c) : -1, row = mouse ? Math.floor((mouse.y - TOP) / c) : -1;
+  const c = Math.max(4, Math.min((h - TOP - 8) / Math.max(1, n), 22)), cw = Math.max(4, Math.min((w - SIDE - NAME - 16) / Math.max(1, n), c * 2.6, 26)), gx = NAME, end = NAME + cw * n;
+  const col = mouse ? Math.floor((mouse.x - gx) / cw) : -1, row = mouse ? Math.floor((mouse.y - TOP) / c) : -1;
   const over = row >= 0 && row < n && mouse!.x < end ? { row, col: col >= 0 && col < n ? col : -1 } : null;
-  const sx = end + 16, sw = w - sx - 8, rowH = Math.max(9, Math.min(15, (h - 50) / Math.max(1, hit.out.length)));
+  const sx = end + 16, sw = w - sx - 8, rowH = Math.max(13, Math.min(17, (h - 50) / Math.max(1, hit.out.length)));
 
   useDraw(cv, w, h, (g) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
     if (!n) return;
-    const fs = Math.max(7, Math.min(10, c - 1));
+    const fs = 11, step = Math.ceil(12.5 / c), near = over?.row ?? lenders.findIndex((l) => l.id === right);   // names keep a readable size: when rows are thinner than text, every few are named, and always the one under the mouse
     const most = Math.max(...[...cells.values()].map((x) => x.n));
     lenders.forEach((a, i) => {
       const y = TOP + i * c, hot = a.id === right || over?.row === i;
-      if (hot) { g.fillStyle = a.id === right ? "#fff" : "#262d33"; g.fillRect(0, y, NAME - 4, c); }
-      g.font = `${fs}px ${FONT}`; g.textAlign = "right"; g.fillStyle = a.id === right ? "#000" : hot ? INK.hi : INK.mid;
+      if (near >= 0 && i !== near && Math.abs(i - near) * c < 12.5) return; if (i !== near && i % step) return;
+      g.font = `${fs}px ${FONT}`; g.textAlign = "right"; g.fillStyle = a.id === right ? "#8acbf1" : hot ? INK.hi : INK.mid;
       g.fillText(clip(g, a.name, NAME - 14), NAME - 9, y + c / 2 + 0.5);
+    });
+    lenders.forEach((a, i) => {
+      const y = TOP + i * c;
       lenders.forEach((b, j) => {
-        const x = gx + j * c;
-        if (i === j) { g.fillStyle = INK.axis; g.fillRect(x + c / 2 - 0.5, y + c / 2 - 0.5, 1, 1); return; }
+        const x = gx + j * cw;
+        if (i === j) { g.fillStyle = INK.axis; g.fillRect(x + cw / 2 - 0.5, y + c / 2 - 0.5, 1, 1); return; }
         const e = cells.get(`${a.id}|${b.id}`);
         if (!e) return;
-        const s = Math.max(2, (c - 1) * Math.sqrt(0.18 + 0.82 * Math.min(1, e.n / (most * 0.5))));   // bigger square: more loans in common
-        g.fillStyle = mix(e.d / 2.5); g.fillRect(x + (c - s) / 2, y + (c - s) / 2, s, s);
+        const s = Math.max(3, (Math.min(c, cw) + 1) * Math.sqrt(0.18 + 0.82 * Math.min(1, e.n / (most * 0.5))));   // bigger diamond: more loans in common
+        const k = mix(e.d / 2.5), cx = x + cw / 2, cy = y + c / 2, r = s / 2; g.strokeStyle = k; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy); g.closePath(); g.stroke(); if (r > 2) { g.fillStyle = k; g.beginPath(); g.moveTo(cx, cy - r * 0.55); g.lineTo(cx + r * 0.55, cy); g.lineTo(cx, cy + r * 0.55); g.lineTo(cx - r * 0.55, cy); g.fill(); }
       });
     });
     if (over) {
-      g.strokeStyle = "#ffffff88"; g.lineWidth = 1; g.strokeRect(gx, TOP + over.row * c, c * n, c);
-      if (over.col >= 0) g.strokeRect(gx + over.col * c, TOP, c, c * n);
+      brackets(g, gx, TOP + over.row * c - 1, cw * n, c + 1, 4, "#fff");
+      if (over.col >= 0) brackets(g, gx + over.col * cw, TOP - 1, cw, c * n + 1, 4, "#fff");
     }
     if (sw < 90) return;
     // The bill.
     const wide = Math.max(1, ...hit.out.map((x) => Math.abs(x.d)));
-    g.textAlign = "left"; g.fillStyle = INK.mid; g.font = `10px ${FONT}`;
+    g.textAlign = "left"; g.fillStyle = INK.mid; g.font = `11px ${FONT}`;
     g.fillText(clip(g, hit.src ? `IF ${hit.src.name.toUpperCase()} IS RIGHT` : "IF THE LOWEST VALUE IS RIGHT", sw), sx, 14);
-    g.fillStyle = INK.hi; g.font = `600 17px ${FONT}`; g.fillText(`${hit.total < 0 ? "−" : "+"}${money(Math.abs(hit.total))}`, sx, 32);
-    g.fillStyle = INK.low; g.font = `10px ${FONT}`; g.textAlign = "right"; g.fillText("across the others", sx + sw, 33);
+    g.fillStyle = INK.hi; g.font = `600 19px ${FONT}`; g.fillText(`${hit.total < 0 ? "−" : "+"}${money(Math.abs(hit.total))}`, sx, 32);
+    g.fillStyle = INK.low; g.font = `11px ${FONT}`; g.textAlign = "right"; g.fillText("across the others", sx + sw, 33);
     hit.out.forEach((x, i) => {
       const y = 46 + i * rowH; if (y > h - rowH) return;
       const nw = Math.min(96, sw * 0.42), bw = sw - nw - 58;
-      g.font = `${Math.min(10, rowH - 1)}px ${FONT}`; g.textAlign = "left"; g.fillStyle = INK.mid; g.fillText(clip(g, x.l.name, nw - 6), sx, y + rowH / 2);
-      g.fillStyle = x.d < 0 ? "#d65f1f" : "#2784c4"; g.fillRect(sx + nw, y + 2, Math.max(1, (Math.abs(x.d) / wide) * bw), rowH - 4);
+      g.font = `11px ${FONT}`; g.textAlign = "left"; g.fillStyle = INK.mid; g.fillText(clip(g, x.l.name, nw - 6), sx, y + rowH / 2);
+      beam(g, sx + nw, sx + nw + Math.max(2, (Math.abs(x.d) / wide) * bw), y + rowH / 2, Math.max(3, Math.min(7, rowH - 6)), x.d < 0 ? "#e76624" : "#338ced");
       g.fillStyle = INK.ink; g.textAlign = "right"; g.fillText(`${x.d < 0 ? "−" : "+"}${money(Math.abs(x.d)).replace("$", "")}`, sx + sw, y + rowH / 2);
     });
     if (over && over.col >= 0 && over.col !== over.row) {
       const a = lenders[over.row], b = lenders[over.col], e = cells.get(`${a.id}|${b.id}`);
       const s = [`${a.name} vs ${b.name}`, e ? `${signed(e.d)} points on ${e.n} shared loan${e.n > 1 ? "s" : ""}` : "no loans in common"];
-      g.font = `10px ${FONT}`; const tw = Math.max(...s.map((t) => g.measureText(t).width)) + 16;
+      g.font = `11px ${FONT}`; const tw = Math.max(...s.map((t) => g.measureText(t).width)) + 16;
       const tx = Math.min(mouse!.x + 14, w - tw - 4), ty = Math.min(mouse!.y + 14, h - 40);
-      g.fillStyle = "#000"; g.fillRect(tx, ty, tw, 34); g.strokeStyle = "#fff"; g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, 33);
+      plate(g, tx, ty, tw, 34);
       g.textAlign = "left"; g.fillStyle = INK.hi; g.fillText(s[0], tx + 8, ty + 11); g.fillStyle = INK.mid; g.fillText(s[1], tx + 8, ty + 24);
     }
   }, [lenders, cells, hit, over?.row, over?.col, mouse?.x, mouse?.y, right]);
@@ -123,7 +127,7 @@ export function CrossScreen({ day, open, setMeta }: { day: string; open: Open; s
   if (res?.frame && !n) return <div className="empty">No loan had two lenders reporting by this date.</div>;
   return (
     <>
-      <Note><b>Blue: the row's lender values their shared loans higher</b> than the column's; orange, lower. A bigger square means more loans in common. Click a lender to assume it is right and see what the others would lose. Lenders can hold different slices of one loan, so a gap is a question to ask, not a forecast.</Note>
+      <Note><b>Which lenders put a higher value on the very same loans.</b> Blue: the row's lender values the loans they share higher than the column's; orange, lower. A bigger diamond means more loans in common. Click a lender to assume it is right and see what the others would lose. Lenders can hold different slices of one loan, so a gap is a question to ask, not a forecast.</Note>
       <div className="tele">
         <Cell big k="Lenders" v={count(n)} note={`${count(loans)} loans in common`} />
         <Cell k="Highest marker" v={n ? signed(lenders[0].tilt) : "–"} note={lenders[0]?.name} /><Cell k="Lowest marker" v={n ? signed(lenders[n - 1].tilt) : "–"} note={lenders[n - 1]?.name} />

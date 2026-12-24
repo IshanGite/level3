@@ -2,6 +2,8 @@
 // Lines break where a value is missing, because a gap in the record is a fact worth seeing.
 import { useMemo, useRef, useState } from "react";
 import { clip, FONT, INK, iso, logTicks, niceTicks, timeTicks, useBox, useDraw } from "./canvas";
+import { beam, lattice, lit, plate, rgba, veil } from "./light";
+import { useCursor, useGrow } from "./cursor";
 
 export type Line = { id: string; label: string; color: string; x: ArrayLike<number>; y: ArrayLike<number>; area?: boolean; step?: boolean; dash?: boolean; thin?: boolean };
 export type Mark = { x: number; label: string; text: string };
@@ -24,7 +26,7 @@ type Props = {
   onPick?: (x: number) => void;
   label: string;                                                 // for screen readers
 };
-const L = 52, R = 12, T = 18, B = 18;
+const L = 52, T = 20, B = 18;
 
 /** Index of the last x at or before v. */
 export function before(x: ArrayLike<number>, v: number): number {
@@ -53,6 +55,8 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
     else { const d = (hi - lo) * 0.05; if (!(zero && lo === 0)) lo -= d; if (!(zero && hi === 0)) hi += d; }
     return { a, b, lo, hi, ok: hi > lo && b > a };
   }, [lines, x0, x1, log, zero, refs]);
+  const R = time && lines.length < 6 && w > 330 ? 58 : 12;          // room for the last figure of each line
+  const [far, point] = useCursor(!!time), grow = useGrow(v.ok && w > 80);
   const X = (x: number) => L + ((x - v.a) / (v.b - v.a)) * (w - L - R);
   const Y = (y: number) => { const f = log ? Math.log(y / v.lo) / Math.log(v.hi / v.lo) : (y - v.lo) / (v.hi - v.lo); return h - B - f * (h - B - T); };
   const cx = mx == null || !v.ok || w < 80 ? null : v.a + ((Math.max(L, Math.min(w - R, mx)) - L) / (w - L - R)) * (v.b - v.a);
@@ -60,14 +64,14 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
   const snap = cx == null || !base ? null : base.x[nearest(base.x, cx)];
 
   useDraw(cv, w, h, (g) => {
-    g.font = `10px ${FONT}`;
+    g.font = `11px ${FONT}`;
     if (!v.ok) { g.fillStyle = INK.low; g.textAlign = "center"; g.fillText("No figures by this date", w / 2, h / 2); return; }
     g.lineWidth = 1;
     const yt = log && v.hi / v.lo > 4 ? logTicks(v.lo, v.hi) : niceTicks(v.lo, v.hi, Math.max(2, (h - T - B) / 34));
-    let lastY = Infinity;
+    let lastY = Infinity; const rowsAt: number[] = [], colsAt: number[] = [];
     for (const y of yt) {
       const p = Math.round(Y(y)) + 0.5; if (lastY - p < 13) continue; lastY = p;
-      g.strokeStyle = y === 0 ? INK.axis : INK.line; g.beginPath(); g.moveTo(L, p); g.lineTo(w - R, p); g.stroke();
+      rowsAt.push(p); if (y === 0) { g.strokeStyle = INK.axis; g.beginPath(); g.moveTo(L, p); g.lineTo(w - R, p); g.stroke(); }
       g.fillStyle = INK.low; g.textAlign = "right"; g.fillText(Number.isInteger(y) ? fmt(y).replace(/\.0+(?=\D*$)/, "") : fmt(y), L - 6, p);
     }
     const xt = xTicks ? xTicks.map((t) => ({ t: t.x, label: t.label, year: false })) : time ? timeTicks(v.a, v.b, w - L - R) : niceTicks(v.a, v.b, (w - L - R) / 70).map((t) => ({ t, label: xFmt ? xFmt(t) : String(t), year: false }));
@@ -76,10 +80,12 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
     for (const t of xt) {
       const p = Math.round(X(t.t)) + 0.5, half = g.measureText(t.label).width / 2;
       if (t.t < v.a || t.t > v.b || p - half < lastX + 6 || p + half > w) continue; lastX = p + half;
-      g.strokeStyle = INK.line; g.beginPath(); g.moveTo(p, T); g.lineTo(p, h - B); g.stroke();
+      colsAt.push(p); g.fillStyle = INK.axis; g.fillRect(p - 0.5, h - B, 1, 3);
       g.fillStyle = t.year ? INK.mid : INK.low; g.fillText(t.label, p, h - 8);
     }
-    g.save(); g.beginPath(); g.rect(L, T - 6, w - L - R, h - T - B + 8); g.clip();
+    lattice(g, [...colsAt, w - R], rowsAt.length ? rowsAt : [h - B]);
+    const ends: { y: number; color: string; text: string; x: number }[] = [];
+    g.save(); g.beginPath(); g.rect(L, T - 6, (w - L - R) * grow, h - T - B + 8); g.clip();
     for (const l of lines) {
       const path = new Path2D(), floor = Y(log ? v.lo : Math.max(v.lo, Math.min(v.hi, 0)));
       let from = Math.max(0, before(l.x, v.a)), pen = false, start = 0, px = 0, py = 0;
@@ -94,10 +100,21 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
         px = x; py = q;
       }
       shut();
-      if (l.area) { g.globalAlpha = 0.14; g.fillStyle = l.color; g.fill(fill); g.globalAlpha = 1; }
-      g.strokeStyle = l.color; g.lineWidth = l.thin ? 1 : 1.6; g.lineJoin = "round"; g.setLineDash(l.dash ? [4, 3] : []); g.stroke(path); g.setLineDash([]);
+      if (l.area) veil(g, fill, L, w - R, T, floor, l.color, 0.55);
+      // Oldest figures recede; the newest are at full strength. Where the pointer is, what comes after it recedes instead.
+      const ink = g.createLinearGradient(L, 0, w - R, 0), cut = snap == null ? 1 : Math.max(0.001, Math.min(0.999, (X(snap) - L) / (w - L - R)));
+      ink.addColorStop(0, rgba(l.color, 0.55)); ink.addColorStop(cut, snap == null ? lit(l.color, 0.18) : lit(l.color, 0.3)); if (snap != null) { ink.addColorStop(Math.min(1, cut + 0.001), rgba(l.color, 0.35)); ink.addColorStop(1, rgba(l.color, 0.35)); }
+      g.lineJoin = "round"; if (!l.thin) { g.strokeStyle = "#000000b0"; g.lineWidth = 4.5; g.stroke(path); }
+      g.strokeStyle = ink; g.lineWidth = l.thin ? 1 : 1.7; g.setLineDash(l.dash ? [4, 3] : []); g.stroke(path); g.setLineDash([]);
+      if (pen && px > L) { let i = l.x.length - 1; while (i > 0 && (l.x[i] > v.b || Number.isNaN(l.y[i]))) i--; ends.push({ x: px, y: py, color: l.color, text: fmt(l.y[i]) }); }
     }
     g.restore();
+    // Where each line stands now: a ringed point, and its figure at the edge.
+    if (grow === 1) {
+      const tagged = R > 20 ? [...ends].sort((a, b) => a.y - b.y) : []; let low = T - 8;
+      for (const e of ends) { g.beginPath(); g.arc(e.x, e.y, 5, 0, 7); g.fillStyle = "#000"; g.fill(); g.strokeStyle = rgba(e.color, 0.8); g.lineWidth = 1; g.stroke(); g.beginPath(); g.arc(e.x, e.y, 2, 0, 7); g.fillStyle = lit(e.color); g.fill(); }
+      for (const e of tagged) { const y = Math.max(low + 13, Math.min(h - B - 4, e.y)); low = y; g.strokeStyle = rgba(e.color, 0.7); g.beginPath(); g.moveTo(e.x + 6, e.y); g.lineTo(w - R + 5, y); g.stroke(); g.textAlign = "left"; g.fillStyle = INK.hi; g.fillText(clip(g, e.text, R - 9), w - R + 8, y); }
+    }
     for (const r of refs ?? []) {
       const p = Math.round(Y(r.y)) + 0.5;
       g.strokeStyle = INK.mid; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(L, p); g.lineTo(w - R, p); g.stroke(); g.setLineDash([]);
@@ -108,7 +125,7 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
       if (d.x < v.a || d.x > v.b || (log && d.y <= 0)) continue;
       const x = X(d.x), y = Y(Math.max(v.lo, Math.min(v.hi, d.y))), k = d.up ? 1 : -1;
       g.beginPath(); g.moveTo(x, y - k * d.r); g.lineTo(x + d.r, y + k * d.r * 0.8); g.lineTo(x - d.r, y + k * d.r * 0.8); g.closePath();
-      g.globalAlpha = 0.8; g.fillStyle = d.color; g.fill(); g.globalAlpha = 1; g.strokeStyle = "#000"; g.lineWidth = 1; g.stroke();
+      g.fillStyle = "#000"; g.fill(); g.strokeStyle = lit(d.color, 0.25); g.lineWidth = 1.2; g.stroke(); g.fillStyle = rgba(d.color, 0.45); g.fill();
       if (mx != null) { const far = Math.abs(x - mx); if (far < hd) { hd = far; hot = d; } }
     }
     let near: Mark | null = null;
@@ -118,7 +135,7 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
       if (snap != null && Math.abs(p - X(snap)) < 5 && (!near || Math.abs(m.x - snap) < Math.abs(near.x - snap))) near = m;
     }
     // Legend: the measure, then every line when there are two or more.
-    let lx = L; g.textAlign = "left"; g.font = `10px ${FONT}`;
+    let lx = L; g.textAlign = "left"; g.font = `11px ${FONT}`;
     // In a narrow panel the names of the lines matter more than the title, which the panel's own heading already gives.
     const need = lines.length > 1 ? lines.reduce((a, l) => a + g.measureText(l.label).width + 28, 0) : 0;
     if (title && (!need || lx + g.measureText(title).width + need < w)) { g.fillStyle = INK.mid; g.fillText(title, lx, 8); lx += g.measureText(title).width + 14; }
@@ -131,7 +148,13 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
       const c = dots.find((d) => d.up === !i)?.color; if (!c) continue;
       g.fillStyle = c; g.fillText(i ? "▼" : "▲", lx, 8); g.fillStyle = INK.mid; g.fillText(k, lx + 12, 8); lx += g.measureText(k).width + 26;
     }
-    if (snap == null) return;
+    if (snap == null) {
+      // Another chart is being read: the same day here, without the box.
+      if (far == null || far < v.a || far > v.b) return;
+      const p = Math.round(X(far)) + 0.5; g.strokeStyle = INK.low; g.setLineDash([1, 3]); g.beginPath(); g.moveTo(p, T); g.lineTo(p, h - B); g.stroke(); g.setLineDash([]);
+      for (const l of lines) { const i = before(l.x, far), y = l.y[i]; if (i < 0 || y == null || Number.isNaN(y) || (log && y <= 0)) continue; g.fillStyle = "#000"; g.beginPath(); g.arc(p, Y(y), 4, 0, 7); g.fill(); g.fillStyle = lit(l.color); g.beginPath(); g.arc(p, Y(y), 2.2, 0, 7); g.fill(); if (lines.length < 4) { const s = fmt(y), left = p + g.measureText(s).width + 12 > w - R; g.textAlign = left ? "right" : "left"; g.fillStyle = "#000b"; g.fillRect(left ? p - g.measureText(s).width - 9 : p + 5, Y(y) - 14, g.measureText(s).width + 4, 12); g.fillStyle = INK.hi; g.fillText(s, p + (left ? -7 : 7), Y(y) - 8); } }
+      return;
+    }
     const sx = Math.round(X(snap)) + 0.5;
     g.strokeStyle = INK.mid; g.lineWidth = 1; g.beginPath(); g.moveTo(sx, T); g.lineTo(sx, h - B); g.stroke();
     const rows: [string, string, string][] = [];
@@ -148,19 +171,19 @@ export function Plot({ lines, dots, dotKey, fmt, title, time, xFmt, xTicks, log,
     const kw = Math.max(0, ...rows.map((r) => g.measureText(r[0]).width)), vw = Math.max(0, ...rows.map((r) => g.measureText(r[1]).width));
     const tw = Math.min(w - 8, Math.max(kw + vw + 34, g.measureText(head).width + 16, g.measureText(foot).width + 16)), th = 20 + rows.length * 13 + (foot ? 14 : 0);
     const tx = sx + 12 + tw > w ? Math.max(4, sx - 12 - tw) : sx + 12, ty = T + 2;
-    g.fillStyle = "#000"; g.fillRect(tx, ty, tw, th); g.strokeStyle = "#fff"; g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+    plate(g, tx, ty, tw, th);
     g.textAlign = "left"; g.fillStyle = INK.hi; g.fillText(head, tx + 8, ty + 11);
     rows.forEach((r, i) => {
       const y = ty + 25 + i * 13;
-      if (r[2]) { g.fillStyle = r[2]; g.fillRect(tx + 8, y - 1, 8, 2); }
+      if (r[2]) { beam(g, tx + 7, tx + 16, y, 5, r[2]); }
       g.textAlign = "left"; g.fillStyle = INK.mid; g.fillText(r[0], tx + 20, y); g.textAlign = "right"; g.fillStyle = INK.hi; g.fillText(r[1], tx + tw - 8, y);
     });
     if (foot) { g.textAlign = "left"; g.fillStyle = INK.ink; g.fillText(clip(g, foot, tw - 14), tx + 8, ty + th - 9); }
-  }, [lines, dots, mx, v, snap, marks, refs, title, more, fmt]);
+  }, [lines, dots, mx, v, snap, marks, refs, title, more, fmt, far, grow]);
 
   return (
     <div className={`viz${onPick ? " pick" : ""}`} ref={box} role="img" aria-label={label}
-      onPointerMove={(e) => setMx(e.clientX - box.current!.getBoundingClientRect().left)} onPointerLeave={() => setMx(null)} onClick={() => { if (onPick && snap != null) onPick(snap); }}>
+      onPointerMove={(e) => { const p = e.clientX - box.current!.getBoundingClientRect().left; setMx(p); if (v.ok) point(v.a + (Math.max(0, Math.min(w - L - R, p - L)) / (w - L - R)) * (v.b - v.a)); }} onPointerLeave={() => { setMx(null); point(null); }} onClick={() => { if (onPick && snap != null) onPick(snap); }}>
       <canvas ref={cv} />
     </div>
   );

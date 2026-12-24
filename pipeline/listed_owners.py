@@ -18,7 +18,8 @@ def cusips() -> pl.DataFrame:
     return p.sort("day").unique("cusip", keep="last").select("cusip", "cik")
 
 
-def managers() -> pl.DataFrame:
+def books() -> pl.DataFrame:
+    """Every share position every manager reported, one row per company, quarter, manager and filing."""
     parts, ids = [], cusips()
     for f in sorted((RAW / "form13f").glob("*.zip")):
         z = zipfile.ZipFile(f)
@@ -26,8 +27,8 @@ def managers() -> pl.DataFrame:
         sub = tsv(z, name["SUBMISSION.tsv"], ["ACCESSION_NUMBER", "FILING_DATE", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
         cov = tsv(z, name["COVERPAGE.tsv"], ["ACCESSION_NUMBER", "AMENDMENTTYPE", "FILINGMANAGER_NAME"])
         s = (sub.filter(pl.col("SUBMISSIONTYPE").str.starts_with("13F-HR")).join(cov, on="ACCESSION_NUMBER")
-             # An amendment that adds holdings is not a full list, so it cannot replace one.
-             .filter(~pl.col("AMENDMENTTYPE").fill_null("").str.contains("NEW"))
+             # An amendment that adds holdings is not a full list, so it cannot replace one. Some first filings tick that box by mistake.
+             .filter(~(pl.col("SUBMISSIONTYPE").str.ends_with("/A") & pl.col("AMENDMENTTYPE").fill_null("").str.contains("NEW")))
              .select("ACCESSION_NUMBER", pl.col("CIK").cast(pl.Int64).alias("manager"), pl.col("FILINGMANAGER_NAME").alias("holder"),
                      pl.col("FILING_DATE").str.to_date(DAY).alias("known_since"), pl.col("PERIODOFREPORT").str.to_date(DAY).alias("as_of")))
         t = tsv(z, name["INFOTABLE.tsv"], ["ACCESSION_NUMBER", "CUSIP", "VALUE", "SSHPRNAMT", "SSHPRNAMTTYPE", "PUTCALL"])
@@ -43,6 +44,11 @@ def managers() -> pl.DataFrame:
     d = d.with_columns(pl.col("rel").median().over("ACCESSION_NUMBER").alias("scale"))
     d = d.with_columns(pl.when(pl.col("scale").is_between(0.0008, 0.0012)).then(pl.col("value") * 1000).otherwise(pl.col("value")).alias("value"))
     d = d.filter((pl.col("value") / pl.col("shares") / pl.col("px").median().over("cik", "as_of")).is_between(0.5, 2))
+    return d
+
+
+def managers() -> pl.DataFrame:
+    d = books()
     keep = d.sort("known_since").unique(["cik", "as_of", "manager"], keep="last")
     keep = keep.filter(pl.col("value").rank("ordinal", descending=True).over("cik", "as_of") <= TOP).select("cik", "as_of", "manager")
     return (d.join(keep, on=["cik", "as_of", "manager"]).sort("cik", "as_of", "value", descending=[False, False, True])

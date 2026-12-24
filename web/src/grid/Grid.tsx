@@ -2,6 +2,8 @@
 // can hold every claim in the file (or a million rows) and still scroll at display rate.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Frame } from "../db";
+import { clip, FONT } from "../viz/canvas";
+import { beam, brackets } from "../viz/light";
 
 export type Col = {
   key: string;                       // column name in the frame
@@ -26,16 +28,24 @@ type Props = {
   footer?: string;
 };
 
-const ROW = 18;
+const ROW = 22;
 const MAX_SCROLL = 15_000_000;        // below every browser's maximum element height
 
-export function Grid({ frame, cols, selected, onSelect, onOpen, onKey, initialSort = null, footer }: Props) {
+export function Grid({ frame, cols: given, selected, onSelect, onOpen, onKey, initialSort = null, footer }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [sort, setSort] = useState(initialSort);
   const [hover, setHover] = useState<number | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const frameRef = useRef(0);
+
+  // Spare width goes to the columns of names, which are the ones that get cut short.
+  const cols = useMemo(() => {
+    const need = given.reduce((a, c) => a + c.width, 0), spare = size.w - need, soft = given.filter((c) => c.align !== "right" && c.width >= 80);
+    if (spare <= 0) return given;
+    const pool = soft.length ? soft : given, each = pool.reduce((a, c) => a + c.width, 0);
+    return given.map((c) => (pool.includes(c) ? { ...c, width: c.width + Math.floor((spare * c.width) / each) } : c));
+  }, [given, size.w]);
 
   const colIdx = useMemo(() => cols.map((c) => frame.idx(c.key)), [cols, frame]);
 
@@ -92,7 +102,7 @@ export function Grid({ frame, cols, selected, onSelect, onOpen, onKey, initialSo
     const start = Math.floor(f);
     const offset = -(f - start) * ROW;
     const left = sc.scrollLeft;
-    g.font = "11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    g.font = `12px ${FONT}`;
     g.textBaseline = "middle";
     const rows = Math.ceil(size.h / ROW) + 1;
     for (let k = 0; k < rows; k++) {
@@ -100,8 +110,8 @@ export function Grid({ frame, cols, selected, onSelect, onOpen, onKey, initialSo
       if (v >= frame.n) break;
       const r = order[v];
       const y = offset + k * ROW;
-      if (r === selected) { g.fillStyle = "#ffffff"; g.fillRect(0, y, size.w, ROW); }
-      else if (v === hover) { g.fillStyle = "#12171b"; g.fillRect(0, y, size.w, ROW); }
+      if (r === selected) { g.fillStyle = "#0f1c27"; g.fillRect(0, y, size.w, ROW); brackets(g, 1, y + 1, size.w - 2, ROW - 3, 5, "#8acbf1"); }
+      else if (v === hover) { g.fillStyle = "#0b1014"; g.fillRect(0, y, size.w, ROW); g.fillStyle = "#8acbf1"; g.fillRect(0, y + 5, 2, ROW - 11); }
       let x = -left;
       for (let j = 0; j < cols.length; j++) {
         const c = cols[j];
@@ -109,22 +119,17 @@ export function Grid({ frame, cols, selected, onSelect, onOpen, onKey, initialSo
           const raw = colIdx[j] >= 0 ? frame.get(r, colIdx[j]) : null;
           const b = c.bar?.(raw, r);
           if (b && b.frac > 0) {
-            g.fillStyle = b.color;
             const bw = Math.max(2, Math.min(1, b.frac) * (c.width - 16));
-            g.fillRect(x + 8, y + ROW - 5, bw, 3);
+            const end = x + c.width - 8; beam(g, c.align === "right" ? end : x + 8, c.align === "right" ? end - bw : x + 8 + bw, y + ROW - 5, 3, b.color);
           }
           const text = c.fmt ? c.fmt(raw, r) : raw == null ? "" : String(raw);
-          g.fillStyle = r === selected ? "#000000" : c.ink?.(raw, r) ?? "#d5dce1";
-          g.save();
-          g.beginPath(); g.rect(x + 4, y, c.width - 8, ROW); g.clip();
-          if (c.align === "right") { g.textAlign = "right"; g.fillText(text, x + c.width - 8, y + (b ? ROW / 2 - 2 : ROW / 2)); }
-          else { g.textAlign = "left"; g.fillText(text, x + 8, y + (b ? ROW / 2 - 2 : ROW / 2)); }
-          g.restore();
+          g.fillStyle = c.ink?.(raw, r) ?? (r === selected || v === hover ? "#ffffff" : j ? "#b9c3ca" : "#e6ecf0");
+          const right = c.align === "right"; g.textAlign = right ? "right" : "left";
+          g.fillText(clip(g, text, c.width - 13), right ? x + c.width - 8 : x + 8, y + (b ? ROW / 2 - 2.5 : ROW / 2));
         }
         x += c.width;
       }
-      g.fillStyle = "#0f1418";
-      g.fillRect(0, y + ROW - 1, size.w, 1);
+      g.fillStyle = "#1a2025"; for (let d = 8 - (left % 4); d < size.w; d += 4) g.fillRect(d, y + ROW - 1, 1, 1);
     }
   }, [size, firstRow, frame, order, selected, hover, cols, colIdx]);
 
@@ -185,7 +190,7 @@ export function Grid({ frame, cols, selected, onSelect, onOpen, onKey, initialSo
           <div key={c.key + c.label} className={c.align === "right" ? "r" : ""} style={{ width: c.width }}
             onClick={() => setSort((s) => (s?.key === c.key ? (s.desc ? { key: c.key, desc: false } : null) : { key: c.key, desc: c.sort !== "text" }))}
             title="Sort">
-            {c.label}{sort?.key === c.key ? (sort.desc ? " ▼" : " ▲") : ""}
+            {c.label}{sort?.key === c.key && <svg className="dir" width="7" height="5" viewBox="0 0 7 5" aria-label={sort.desc ? "largest first" : "smallest first"}><path fill="currentColor" d={sort.desc ? "M0 0h7L3.5 5z" : "M0 5h7L3.5 0z"} /></svg>}
           </div>
         ))}
       </div>

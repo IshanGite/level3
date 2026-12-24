@@ -1,5 +1,6 @@
 // SCREEN: type a rule, see who passes today, and see what the same rule would have picked at every month end since 2019,
 // using only the accounts that were public at the time.
+import { orb, plate } from "../viz/light";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Answers, useScreen } from "../state";
 import type { Cmd } from "../commands";
@@ -93,17 +94,17 @@ function Field2({ f, cik, pass, x, y, open }: { f: Frame; cik: number[]; pass: U
   const hot = useMemo(() => { if (!m || w < 80) return -1; let best = 22, at = -1; for (const i of d.rows) { const r = Math.hypot(px(i) - m[0], py(i) - m[1]) - size(i) - (pass[i] ? 3 : 0); if (r < best) { best = r; at = i; } } return at; }, [m, d, w, h]);
   useDraw(cv, w, h, (g) => {
     if (w < 80 || h < 80) return;
-    g.font = `10px ${FONT}`; g.lineWidth = 1;
+    g.font = `11px ${FONT}`; g.lineWidth = 1;
     const ticks = (e: number[], log?: boolean, n = 5) => (log && e[1] / e[0] > 4 ? logTicks(e[0], e[1]) : niceTicks(e[0], e[1], n));
     let last = 1e9; g.textAlign = "right"; for (const t of ticks(d.ey, y.log, h / 50)) { const p = Math.round(h - B - to(t, d.ey, y.log) * (h - T - B)) + 0.5; if (last - p < 14) continue; last = p; g.strokeStyle = t === 0 ? INK.axis : INK.line; g.beginPath(); g.moveTo(L, p); g.lineTo(w - R, p); g.stroke(); g.fillStyle = INK.low; g.fillText(y.fmt(t), L - 6, p); }
     last = -1e9; g.textAlign = "center"; for (const t of ticks(d.ex, x.log, w / 90)) { const p = Math.round(L + to(t, d.ex, x.log) * (w - L - R)) + 0.5, half = g.measureText(x.fmt(t)).width / 2; if (p - half < last + 8 || p + half > w) continue; last = p + half; g.strokeStyle = t === 0 ? INK.axis : INK.line; g.beginPath(); g.moveTo(p, T); g.lineTo(p, h - B); g.stroke(); g.fillStyle = INK.low; g.fillText(x.fmt(t), p, h - 9); }
-    for (const i of d.rows) { const on = pass[i]; g.globalAlpha = on ? 0.85 : 0.3; g.fillStyle = on ? SERIES[0] : INK.low; g.beginPath(); g.arc(px(i), py(i), size(i), 0, 7); g.fill(); if (on) { g.globalAlpha = 1; g.strokeStyle = "#000"; g.stroke(); } }
+    for (const i of d.rows) { const on = pass[i]; orb(g, px(i), py(i), on ? size(i) : Math.min(2, size(i)), on ? SERIES[0] : INK.low, on ? 1 : 0.55); }
     g.globalAlpha = 1; g.textAlign = "left"; g.fillStyle = SERIES[0]; g.fillRect(L, 6, 8, 8); g.fillStyle = INK.mid; g.fillText("passes", L + 12, 10); g.fillStyle = INK.low; g.fillRect(L + 58, 6, 8, 8); g.fillStyle = INK.mid; g.fillText(`does not · ${y.label} up, ${x.label} across, size is market value`, L + 70, 10);
     // Names on the largest that pass, where there is room.
     const used: number[][] = []; for (const i of d.rows.filter((i) => pass[i]).sort((a, b) => d.cap[b] - d.cap[a]).slice(0, 60)) { const s = companyOf(cik[i])!.ticker, a = px(i) + size(i) + 3, b = py(i), tw = g.measureText(s).width; if (a + tw > w - R || used.some((u) => a < u[0] + u[2] + 4 && a + tw + 4 > u[0] && Math.abs(b - u[1]) < 11)) continue; used.push([a, b, tw]); g.fillStyle = INK.ink; g.fillText(s, a, b); }
     if (hot < 0) return;
     const c = companyOf(cik[hot])!, text = [`${c.ticker} · ${c.name}`, `${x.label} ${x.fmt(d.a[hot])}`, `${y.label} ${y.fmt(d.b[hot])}`, `Market value ${FIELD.get("cap")!.fmt(d.cap[hot])}`], tw = Math.max(...text.map((t) => g.measureText(t).width)) + 16, p = px(hot), q = py(hot), tx = p + 14 + tw > w ? Math.max(2, p - 14 - tw) : p + 14, ty = Math.min(h - 62, Math.max(2, q - 28));
-    g.strokeStyle = "#fff"; g.beginPath(); g.arc(p, q, size(hot) + 2, 0, 7); g.stroke(); g.fillStyle = "#000"; g.fillRect(tx, ty, tw, 60); g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, 59);
+    g.strokeStyle = "#fff"; g.beginPath(); g.arc(p, q, size(hot) + 2, 0, 7); g.stroke(); plate(g, tx, ty, tw, 60); g.lineWidth = 1;
     text.forEach((t, i) => { g.fillStyle = i ? INK.ink : INK.hi; g.fillText(t, tx + 8, ty + 11 + i * 13); });
   }, [d, hot, pass, x, y]);
   return <div className="viz pick" ref={box} role="img" aria-label={`Every company by ${x.label} and ${y.label}`} onPointerMove={(e) => { const b = box.current!.getBoundingClientRect(); setM([e.clientX - b.left, e.clientY - b.top]); }} onPointerLeave={() => setM(null)} onClick={() => { if (hot >= 0) open(`STOCK ${companyOf(cik[hot])!.ticker}`); }}><canvas ref={cv} /></div>;

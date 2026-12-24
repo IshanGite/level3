@@ -31,7 +31,9 @@ def bind(sql: str, params: dict) -> tuple[str, list]:
 
 
 # Which files under data/public/listed fill which table. web/src/db.ts loads the same files, one slice at a time.
-LISTED = {"t_close": "price-*", "t_fact": "facts-*", "t_owner": "owners-*", "t_metric": "metrics", "t_month": "months", "t_curve": "curve", "t_cross": "crossover"}
+LISTED = {"t_close": "price-*", "t_fact": "facts-*", "t_owner": "owners-*", "t_metric": "metrics", "t_month": "months", "t_curve": "curve", "t_cross": "crossover",
+          "t_lender": "lender", "t_position": "position", "t_book": "book-*", "t_quarter": "quarter", "t_volume": "volume", "t_factor": "factor", "t_trait": "trait-*",
+          "t_manager": "manager", "t_alike": "alike", "t_rule": "rule", "t_loan": "terms", "t_deal": "deal", "t_star": "star"}
 
 
 def connect(claims: str | pathlib.Path | None = None, listed: str | pathlib.Path | None = None) -> duckdb.DuckDBPyConnection:

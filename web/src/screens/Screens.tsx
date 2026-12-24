@@ -9,6 +9,10 @@ import { Grid, type Col } from "../grid/Grid";
 import { Lines, Legend, type Series } from "../charts/Lines";
 import { Proof, type ProofSpec } from "../Proof";
 import { findAsset, findHolder, labelOf } from "../directory";
+import { VERBS, type Verb } from "../commands";
+import { SHELVES } from "../desk/desks";
+import { EXAMPLE, LONG } from "../desk/help";
+import { openGuide } from "../desk/ui";
 import { money, pct, price, sharePrice, signedPct, count, str, num, longDate, SERIES, OTHER, STATUS } from "../format";
 
 export type Open = (cmd: string, how?: "link" | "split") => void;
@@ -386,52 +390,37 @@ export function TapeScreen({ day, cmd, open, setMeta }: Props & { cmd: Extract<C
 
 // ---------------------------------------------------------------- HELP
 
-export function HelpScreen({ setMeta }: { setMeta: (m: string) => void }) {
-  useMeta(setMeta, "");
+export function HelpScreen({ setMeta, open }: { setMeta: (m: string) => void; open: Open }) {
+  const [want, setWant] = useState(""), args = useMemo(() => new Map(VERBS.map((v) => [v.verb, v.args])), []), q = want.trim().toLowerCase();
+  const shelves = SHELVES.map((s) => ({ name: s.name, rows: s.verbs.filter((v) => { const text = `${v} ${LONG[v as Exclude<Verb, "HELP">]}`.toLowerCase(); return q.split(/\s+/).every((x) => text.includes(x.length > 3 ? x.replace(/s$/, "") : x)); }) })).filter((s) => s.rows.length);
+  useMeta(setMeta, `${VERBS.length - 1} commands`);
   return (
     <div className="help">
-      <p>Level 3 covers things with no market price (private loans, private company shares, banks' hidden bond losses) and the listed companies and interest rates they are measured against.
-        Every figure comes from a public US government file and carries the day it became public. One clock decides what exists: drag it and
-        every panel shows only what an investor could have read that day.</p>
-      <table><tbody>
-        {[
-          ["BOOK <name>", "An order book built from opinions. Every value a holder filed rests at its price until that holder files again, and fades as it ages. Brighter means more dollars. Scroll to zoom the price, click a level to see who is there."],
-          ["REWIND", "Every filed loan and share value on any day since 2022. Press play to watch them arrive, move and expire. CHECK AGAINST SQL rebuilds the day a second way and compares every figure."],
-          ["WORTH <company>", "You own shares or options in a private company: what do the funds that own it say one share is worth? What you type stays in your browser."],
-          ["FIRST", "One lender cuts a loan while the rest still call it healthy. Did they follow? Counts the calls nobody followed too."],
-          ["WALL LOAN | WALL BANK", "A whole market on one screen, worst at the top, brighter means more trouble. Move the mouse to magnify, click to open a row."],
-          ["CROSS", "Every lender against every other on the loans they share. Click a lender to see what the rest would lose if that lender is right."],
-          ["BANK", "Banks ranked by hidden bond losses against equity. BANK ALL drops the $50B size floor; BANK MIN 10B sets it."],
-          ["MARK <name>", "One asset. A bank shows its quarters; a loan or share shows what every holder says it is worth, and how that moved."],
-          ["DEAL <company>", "Who gets what when a startup is sold or listed, worked out from its contracts: every sentence priced, fund values tested, a buyout bid built. Try servicetitan, chime or circle."],
-          ["GAP LOAN | GAP SHARE", "Where holders disagree most. A place to dig, not a signal."],
-          ["FUND <name>", "One lender group or fund against everyone else on the same assets."],
-          ["TAPE [BANK | LOAN | SHARE]", "Every claim public by the clock, newest first."],
-          ["REPLAY [BANK | LOAN]", "Five assets with the future hidden. Rank them, lock it in, then roll the clock forward and score against a simple rule."],
-          ["STOCK <ticker or name>", "A listed company's price, market value and multiples, using only the accounts filed by the clock. The tabs lead to everything below."],
-          ["FA <company>", "Income statement, balance sheet and cash flow by quarter or year. ▲ marks a figure the company later changed. Click any figure for the filing behind it."],
-          ["VALUE <company>", "What growth would today's price need? A cash-flow model you can move, solved for every growth and margin at once, and 20,000 random futures."],
-          ["PEERS | OWN | INSIDE <company>", "The company against its industry; the funds that hold it and what they bought or sold; what its directors paid with their own money."],
-          ["DEFAULT <company>", "The chance it cannot pay its debts within a year, worked out from its share price, every week."],
-          ["OPTION <company>", "Price an option, see its profit at every share price and day, or type a price and read the volatility it assumes."],
-          ["SCREEN <rule>", "Write any rule. It is compiled and tested on every company today, then replayed over every month end since 2019. Example: SCREEN cap > 1B and roe > 15% and pe < industry(pe) BY roe"],
-          ["CROSSOVER", "What funds said a private company was worth, against the price when it listed."],
-          ["CURVE", "US Treasury yields on any day, with the zero and forward rates inside them."],
-          ["BOND 1.5% 10 BOUGHT 2021-06-30", "Any Treasury bond, priced on any day since it was bought."],
-          ["… ASOF 2023-03-09", "Any command can move the clock."],
-        ].map(([c, d]) => <tr key={c}><td><code>{c}</code></td><td>{d}</td></tr>)}
-      </tbody></table>
-      <p style={{ marginTop: 12 }}>
-        <kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> desks · <kbd>/</kbd> command line · <kbd>Enter</kbd> run in this panel · <kbd>Shift</kbd>+<kbd>Enter</kbd> open beside it ·{" "}
-        <kbd>[</kbd> <kbd>]</kbd> clock ± 1 month · <kbd>{"{"}</kbd> <kbd>{"}"}</kbd> ± 1 year · <kbd>↑</kbd> <kbd>↓</kbd> rows · <kbd>Enter</kbd> on a row drills in.
-        The URL holds the clock and the layout: copy it to share this exact view.
-      </p>
-      <p>Share prices are daily closes from the SEC's fails-to-deliver files, which arrive a few weeks late, so they end on 27 November 2026. A day with no fails has no price: gaps are drawn as gaps.
+      <div className="help-top">
+        <p>Level 3 covers things with no market price (private loans, private company shares, banks' hidden bond losses) and the listed companies and interest rates they are measured against. Every figure comes from a public US government file and carries the day it became public.</p>
+        <p className="guide-in"><span>Read the guide, with pictures:</span><button onClick={() => openGuide("plain", "tag")}>Explain it simply</button><button onClick={() => openGuide("pro", "tag")}>I work with markets</button></p>
+        <input value={want} onChange={(e) => setWant(e.target.value)} placeholder="Find a command: debt, owners, bonds" aria-label="Find a command" spellCheck={false} />
+      </div>
+      <div className="help-all">{shelves.map((s) => (
+        <section key={s.name}><h3>{s.name}</h3>
+          {s.rows.map((v) => (
+            <button key={v} onClick={(e) => open(EXAMPLE[v] ?? v, e.shiftKey ? "split" : "link")} title={`Open ${EXAMPLE[v] ?? v}`}>
+              <b>{v}</b><code>{args.get(v)}</code><span>{LONG[v as Exclude<Verb, "HELP">]}</span>
+            </button>
+          ))}
+        </section>
+      ))}</div>
+      {!shelves.length && <p className="none">No command mentions “{want}”. To look for a company, press <kbd>/</kbd> and type its name.</p>}
+      <dl>
+        <div><dt><kbd>1</kbd> to <kbd>9</kbd>, <kbd>0</kbd></dt><dd>Ready-made desks</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Command line. <kbd>Enter</kbd> runs in this panel, <kbd>Shift</kbd> <kbd>Enter</kbd> opens beside it</dd></div>
+        <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Clock back or on a month; <kbd>{"{"}</kbd> <kbd>{"}"}</kbd> a year. Or end any command with <code>ASOF 2023-03-09</code></dd></div>
+        <div><dt><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd></dt><dd>Move through a table and open a row</dd></div>
+        <div><dt><kbd>G</kbd> <kbd>?</kbd></dt><dd>This guide, and every other key</dd></div>
+      </dl>
+      <p className="fine">The address bar holds the clock and the layout, so copying it shares this exact view. Share prices are daily closes from the SEC's fails-to-deliver files, which arrive a few weeks late, so they end on 27 November 2026; a day with no fails has no price, and gaps are drawn as gaps.
         Company names and tickers are the latest ones, whatever the clock says. There are no live quotes, because exchanges charge for those. Information, not advice.</p>
-      <p className="src" style={{ color: "#93a0aa" }}>
-        How the clock is enforced: every screen is a SQL file that reads only <code>visible(:day)</code>. A test copies every claim to the day after the clock with its value ×1000,
-        and requires each screen's answer to be unchanged; copies of the screens with the clock removed must fail it.
-      </p>
+      <p className="fine">How the clock is enforced: every screen is a SQL file that reads only <code>visible(:day)</code>. A test copies every claim to the day after the clock with its value ×1000 and requires each screen's answer to be unchanged; copies of the screens with the clock removed must fail it.</p>
     </div>
   );
 }

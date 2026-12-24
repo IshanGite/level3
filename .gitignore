@@ -8,3 +8,6 @@ __pycache__/
 .env*
 data/raw/
 data/interim/
+risk/build/
+buyout/build/
+universe/build/

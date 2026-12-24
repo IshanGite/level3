@@ -4,13 +4,13 @@ import { set, took } from "../state";
 import { labelOf } from "../directory";
 import { Note } from "../Note";
 import { Cell } from "../viz/Book";
-import { Heat } from "../viz/Heat";
+import { Surface } from "../viz/Surface";
 import { Plot } from "../viz/Plot";
 import { iso, niceTicks, swing } from "../viz/canvas";
 import { impliedVol, merton, option, optionGrid, type Option } from "../pricer/engine";
 import { industry } from "./companies";
 import { useEngine } from "./Value";
-import { over, realised, Slide, useRates, useStock, Wait, yieldAt, type FirmProps } from "./parts";
+import { Bench, over, realised, Slide, useRates, useStock, Wait, yieldAt, type FirmProps } from "./parts";
 import { before } from "../viz/Plot";
 import { count, longDate, money, pct, SERIES, sharePrice, signedPct } from "../format";
 
@@ -94,7 +94,7 @@ function Pricer({ s, on, vol: past, q, rate }: { s: number; on: string; vol: num
         <b>What an option on this share should cost, if the share moves as you say.</b> The volatility starts at the last year's, measured from the closes. Real option prices are exchange data and are not here: type one you have seen and the screen works out the volatility it assumes.
         American options, which can be used early, are priced on a tree and mapped by stepping the Black–Scholes equation back from expiry; European ones have a formula. Dividends are spread evenly through the year at last year's rate ({pct(q, 1)}). Information, not advice.
       </Note>
-      <div className="tele">
+      <Bench rail={<><div className="tele">
         <Cell k={`${o.call ? "Call" : "Put"}, per share`} v={sharePrice(v.price)} big /><Cell k="One contract, 100 shares" v={money(v.price * 100)} /><Cell k={`Share, ${on}`} v={sharePrice(s)} />
         <Cell k="Breaks even at expiry" v={even > 0 ? `${sharePrice(even)} (${signedPct(even / s - 1)})` : "–"} />
         <Cell k="Delta" v={v.delta.toFixed(2)} note="per $1 on the share" /><Cell k="Gamma" v={v.gamma.toFixed(4)} /><Cell k="Theta" v={v.theta.toFixed(3)} note="a day" /><Cell k="Vega" v={v.vega.toFixed(3)} note="per point of vol" /><Cell k="Rho" v={v.rho.toFixed(3)} note="per point of rates" />
@@ -110,11 +110,12 @@ function Pricer({ s, on, vol: past, q, rate }: { s: number; on: string; vol: num
         <Slide label="Strike" value={o.k} min={Math.ceil((s * 0.4) / step) * step} max={Math.ceil((s * 1.8) / step) * step} step={step} fmt={sharePrice} onChange={up("k")} />
         <Slide label="Days to expiry" value={o.days} min={7} max={730} step={1} fmt={String} onChange={up("days")} />
         <Slide label="Volatility" value={o.vol} min={0.05} max={Math.max(1.5, past * 1.5)} step={0.01} fmt={(x) => pct(x)} onChange={up("vol")} />
-      </div>
-      {gain ? <Heat cols={C} rows={R} v={gain} color={color} x={niceTicks(lo, hi, 8).map((x) => ({ at: at(x), label: sharePrice(x) }))} y={[0, 0.25, 0.5, 0.75, 1].map((f) => ({ at: f * R, label: `${Math.round(o.days * (1 - f))}d` }))}
+      </div></>}>
+      {gain ? <Surface fmt={(q) => `${q < 0 ? "−" : ""}${sharePrice(Math.abs(q))}`} cols={C} rows={R} v={gain} color={color} x={niceTicks(lo, hi, 8).map((x) => ({ at: at(x), label: sharePrice(x) }))} y={[0, 0.25, 0.5, 0.75, 1].map((f) => ({ at: f * R, label: `${Math.round(o.days * (1 - f))}d` }))}
         title="Share price → days left ↑ · blue is profit, ember is loss" here={{ c: at(s), r: 0 }} path={{ pts: path, label: "break even" }}
         tip={(k, r, x) => { const share = lo + (k / (C - 1)) * (hi - lo); return [`${x >= 0 ? "+" : "−"}${sharePrice(Math.abs(x))} a share, ${signedPct(x / cost, 0)}`, `share at ${sharePrice(share)} (${signedPct(share / s - 1, 0)})`, `${Math.round(o.days * (1 - r / (R - 1)))} days left`]; }} label="Profit or loss for every share price and day" />
         : <div className="empty">No price for these inputs.</div>}
+      </Bench>
     </>
   );
 }

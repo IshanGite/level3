@@ -1,13 +1,17 @@
 // BOOK: "Level 3" market data shows every order resting in an exchange's book. These assets have no
 // exchange, so this builds the book from the only quotes that exist: what each holder filed.
 // A value rests from the day it is public until its holder files again, and fades as it ages.
+import { beam, brackets, column, plate } from "./light";
+import { Roll } from "../Roll";
+import { means } from "../glossary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { took, useScreen } from "../state";
 import { findAsset } from "../directory";
 import { Proof } from "../Proof";
 import { Note } from "../Note";
 import { count, longDate, money, price, sharePrice, signedPct, str } from "../format";
-import { clip, DAY, FONT, ICE, INK, iso, isUnitPrice, median, ms, logTicks, niceTicks, timeTicks, useBox, useDraw } from "./canvas";
+import { Surface } from "./Surface";
+import { rgb, clip, DAY, FONT, ICE, INK, iso, isUnitPrice, median, ms, logTicks, niceTicks, timeTicks, useBox, useDraw } from "./canvas";
 
 type Order = {
   holder: string; name: string; line: string; cls: string; v: number; qty: number; usd: number;
@@ -39,6 +43,7 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
   const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null);
   const [level, setLevel] = useState<number | null>(null);     // a price the reader clicked
   const [proof, setProof] = useState<Order | null>(null);
+  const [solid, setSolid] = useState(true);
   const fmt = loan ? (v: number) => price(v) : sharePrice;
 
   const now = ms(day), first = Math.min(...orders.map((o) => o.from));
@@ -126,7 +131,7 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
     }
     const tmp = new OffscreenCanvas(C, R);
     tmp.getContext("2d")!.putImageData(img, 0, 0);
-    g.font = `10px ${FONT}`;
+    g.font = `11px ${FONT}`;
     for (const v of log ? logTicks(lo, hi) : niceTicks(lo, hi, Math.max(3, ph / 46))) {
       g.fillStyle = INK.line; g.fillRect(L, Math.round(Y(v)), pw, 1);
       g.fillStyle = INK.mid; g.textAlign = "right"; g.fillText(fmt(v), L - 6, Y(v));
@@ -154,8 +159,7 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
     const per = new Map<number, number>();
     orders.forEach((o) => { const k = Math.floor((o.from - t0) / (7 * DAY)); per.set(k, (per.get(k) ?? 0) + 1); });
     const most = Math.max(...per.values()), fy = 8 + ph + FLOW, bw = Math.max(1, (pw * 7 * DAY) / (t1 - t0) - 1);
-    g.fillStyle = "#2784c4";
-    per.forEach((n, k) => { const bh = Math.max(1, Math.sqrt(n / most) * (FLOW - 4)); g.fillRect(X(t0 + k * 7 * DAY), fy - bh, Math.min(bw, L + pw - X(t0 + k * 7 * DAY)), bh); });
+    per.forEach((n, k) => { const bh = Math.max(3, Math.sqrt(n / most) * (FLOW - 4)), x = X(t0 + k * 7 * DAY); column(g, x, Math.max(1, Math.min(bw, L + pw - x, 5)), fy, fy - bh, "#338ced"); });
     g.fillStyle = INK.axis; g.fillRect(L, fy, pw, 1);
     g.fillStyle = INK.low; g.textAlign = "right"; g.fillText("FILED", L - 6, fy - 6);
     // The ladder.
@@ -163,20 +167,41 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
     g.fillStyle = "#ffffff"; g.fillRect(lx, 4, 1, ph);
     ladder.forEach((r, k) => {
       const y = 4 + (k * ph) / rungs, rh = ph / rungs, mid = k === midRung;
-      if (mid) { g.fillStyle = "#ffffff"; g.fillRect(lx, y, LAD, rh); }
-      else if (r.orders.length) { g.fillStyle = "#0a0f13"; g.fillRect(lx + 1, y, LAD, rh - 1); }
+      if (mid) { brackets(g, lx + 3, y, LAD - 5, rh, 5); }
+      else if (r.orders.length) { g.fillStyle = "#1c2227"; g.fillRect(lx + 60, Math.round(y + rh) - 1, LAD - 66, 1); }
       g.textAlign = "right";
-      g.fillStyle = mid ? "#000" : r.orders.length ? INK.ink : "#39424a";
+      g.fillStyle = mid ? INK.hi : r.orders.length ? INK.ink : "#39424a";
       g.fillText(fmt(mid ? stats.mid : unfrac((k + 0.5) / rungs)), lx + 54, y + rh / 2 + 0.5);
       if (!r.orders.length) return;
-      g.fillStyle = mid ? "#0c4470" : "#2784c4";
-      g.fillRect(lx + 60, y + 3, Math.max(2, (r.usd / most$) * barMax), rh - 6);
-      g.fillStyle = mid ? "#000" : INK.mid;
+      beam(g, lx + 60, lx + 60 + Math.max(3, (r.usd / most$) * barMax), y + rh / 2, Math.max(3, Math.min(9, rh - 7)), mid ? "#8acbf1" : "#338ced");
+      g.fillStyle = mid ? INK.hi : INK.mid;
       g.fillText(money(r.usd).replace("$", ""), lx + LAD - 6, y + rh / 2 + 0.5);
     });
     g.fillStyle = INK.low; g.textAlign = "right";
     g.fillText("PRICE", lx + 54, 4 + ph + 12); g.fillText("$ HELD", lx + LAD - 6, 4 + ph + 12);
   }, [field, ladder, midRung, lo, hi]);
+
+  // The same book as a landscape: time across, price into the page, dollars as height. Each filing is smoothed over a few price steps.
+  const land = useMemo(() => {
+    const C = Math.max(24, Math.min(132, Math.round((t1 - t0) / (6 * DAY)))), R = 56, v = new Float32Array(C * R), wide = 1.5, days: number[][] = Array.from({ length: C }, () => []);
+    for (const o of orders) {
+      const y = (1 - frac(o.v)) * (R - 1), born = ms(o.asOf);
+      if (y < -3 || y > R + 2) continue;
+      for (let c = Math.max(0, Math.ceil(((o.from - t0) / (t1 - t0)) * (C - 1))); c < C; c++) {
+        const t = t0 + (c / (C - 1)) * (t1 - t0);
+        if (t >= o.to) break;
+        days[c].push(o.v);
+        const usd = o.usd * (1 - 0.65 * Math.min(1, Math.max(0, t - born) / (STALE * DAY)));
+        for (let r = Math.max(0, Math.floor(y - 5)); r <= Math.min(R - 1, Math.ceil(y + 5)); r++) v[r * C + c] += (usd * Math.exp(-(((r - y) / wide) ** 2) / 2)) / (wide * Math.sqrt(2 * Math.PI));
+      }
+    }
+    const top = v.reduce((a, b) => Math.max(a, b), 0) || 1;
+    const x = timeTicks(t0, t1, 900).filter((k) => k.year || k.label === "JUL").map((k) => ({ at: ((k.t - t0) / (t1 - t0)) * (C - 1) + 0.5, label: k.year ? k.label : `Jul ${new Date(k.t).getUTCFullYear()}` }));
+    const y = (log ? logTicks(lo, hi) : niceTicks(lo, hi, 5)).map((q) => ({ at: (1 - frac(q)) * (R - 1) + 0.5, label: fmt(q) }));
+    return { C, R, v, top, x, y, path: { pts: days.map((d, c): [number, number] => [c + 0.5, d.length ? (1 - frac(median(d))) * (R - 1) + 0.5 : NaN]), label: "median" },
+      rise: (q: number) => Math.sqrt(Math.max(0, q) / top), color: (q: number) => rgb(ICE, 0.05 + 0.87 * Math.sqrt(Math.max(0, q) / top)), z: [0, 0.1, 0.25, 0.5, 1].map((f) => ({ at: Math.sqrt(f), label: f ? money(f * top) : "0" })) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, lo, hi, t0, t1, log]);
 
   // The crosshair is on its own layer, so moving the mouse never redraws the book.
   const inPlot = mouse && mouse.x > L && mouse.x < L + pw && mouse.y > 4 && mouse.y < 4 + ph ? mouse : null;
@@ -191,19 +216,19 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
       g.strokeStyle = "#ffffff"; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(L, Y(level)); g.lineTo(w, Y(level)); g.stroke(); g.setLineDash([]);
     }
     if (!mouse || mouse.y > 4 + ph) return;
-    g.font = `10px ${FONT}`;
+    g.font = `11px ${FONT}`;
     g.fillStyle = "#ffffff66";
     g.fillRect(L, Math.round(mouse.y), w - L, 1);
     if (inPlot) g.fillRect(Math.round(mouse.x), 4, 1, ph + FLOW + 4);
-    g.fillStyle = "#fff"; g.fillRect(0, mouse.y - 8, L - 2, 16);
-    g.fillStyle = "#000"; g.textAlign = "right"; g.fillText(fmt(V(mouse.y)), L - 6, mouse.y + 0.5);
+    plate(g, 0, mouse.y - 9, L - 2, 18); g.lineWidth = 1;
+    g.fillStyle = "#fff"; g.textAlign = "right"; g.fillText(fmt(V(mouse.y)), L - 7, mouse.y + 0.5);
     if (!inPlot) return;
-    const d = iso(T(mouse.x)); g.fillStyle = "#fff"; g.fillRect(mouse.x - 34, h - B + 2, 68, 14);
-    g.fillStyle = "#000"; g.textAlign = "center"; g.fillText(d, mouse.x, h - B + 9.5);
+    const d = iso(T(mouse.x)), dx = Math.min(w - 40, mouse.x); plate(g, dx - 39, h - B + 1, 78, 17); g.lineWidth = 1;
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.fillText(d, dx, h - B + 10);
     if (!near.length) return;
     const lines = near.slice(0, 5), tw = 268, th = 24 + lines.length * 13;
     const tx = mouse.x + tw + 16 > L + pw ? mouse.x - tw - 12 : mouse.x + 12, ty = Math.min(Math.max(6, mouse.y - th / 2), 4 + ph - th);
-    g.fillStyle = "#000"; g.fillRect(tx, ty, tw, th); g.strokeStyle = "#fff"; g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+    plate(g, tx, ty, tw, th); g.lineWidth = 1;
     g.textAlign = "left"; g.fillStyle = INK.mid;
     g.fillText(`${near.length} RESTING HERE · ${money(near.reduce((a, o) => a + o.usd, 0))}`, tx + 8, ty + 11);
     lines.forEach((o, i) => {
@@ -232,8 +257,8 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
     <>
       <Note>
         {log && <><b>Prices are per share as filed.</b> Share classes that convert at different rates, and stock splits, put them whole multiples apart, so the scale is logarithmic. </>}
-        Every holder's filed value rests here at its price until that holder files again, or for {STALE} days. <b>Brighter</b> is more money, fading with age. The white line is the median.
-        Scroll to zoom the price, double-click to reset, click a level to see who is there.
+        <b>An order book for something that does not trade.</b> Every holder's filed value rests at its price until that holder files again, or for {STALE} days. Higher and brighter is more money, fading with age. The white line is the median.
+        In 3D, drag to turn and scroll to zoom. In the flat view, scroll to zoom the price, double-click to reset, and click a level to see who is there.
       </Note>
       <div className="tele">
         <Cell k={name} v={live.length ? fmt(stats.mid) : "–"} big note="median" />
@@ -243,10 +268,16 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
         <Cell k="Biggest" v={stats.top ? `${((stats.top[1] / stats.usd) * 100).toFixed(0)}%` : "–"} note={stats.top?.[0]} />
         <Cell k="Typical age" v={live.length ? `${stats.old.toFixed(0)}d` : "–"} />
       </div>
-      <div className="viz" ref={box} role="img" aria-label={`${name}: ${stats.holders} holders between ${fmt(stats.lo)} and ${fmt(stats.hi)}, median ${fmt(stats.mid)}`}
+      <div className="surf">
+        {solid && <Surface only cols={land.C} rows={land.R} v={land.v} color={land.color} lift={land.rise} z={land.z} fmt={money} rings={16} every={[Math.max(2, Math.round(land.C / 26)), 4]} x={land.x} y={land.y} path={land.path}
+          title="Time across, price into the page, height is money at that price" label={`${name}: money at each price through time`}
+          tip={(c, r, q) => [`${money(q)} around ${fmt(unfrac(1 - r / (land.R - 1)))}`, iso(t0 + (c / (land.C - 1)) * (t1 - t0)), "click for who is there"]} onPick={(_, r) => { setLevel(unfrac(1 - r / (land.R - 1))); setSolid(false); }} />}
+      <div className="viz" ref={box} style={solid ? { visibility: "hidden", position: "absolute", inset: 0 } : undefined} role="img" aria-label={`${name}: ${stats.holders} holders between ${fmt(stats.lo)} and ${fmt(stats.hi)}, median ${fmt(stats.mid)}`}
         onMouseMove={(e) => setMouse(pos(e))} onMouseLeave={() => setMouse(null)} onDoubleClick={() => { setZoom(null); setLevel(null); }}
         onClick={(e) => { const p = pos(e); if (p.x > L && p.y < 4 + ph) setLevel(p.x > L + pw ? unfrac((Math.floor((p.y - 4) / (ph / rungs)) + 0.5) / rungs) : V(p.y)); }}>
         <canvas ref={base} /><canvas ref={over} />
+      </div>
+        <div className="turn">{(["3D", "Flat"] as const).map((k) => <button key={k} aria-pressed={(k === "3D") === solid} onClick={() => setSolid(k === "3D")}>{k}</button>)}</div>
       </div>
       {level != null && !proof && (
         <div className="lvl">
@@ -264,5 +295,6 @@ function BookView({ orders, day, name, loan }: { orders: Order[]; day: string; n
 }
 
 export function Cell({ k, v, note, big }: { k: string; v: string; note?: string; big?: boolean }) {
-  return <div className={big ? "big" : ""}><span>{k}</span><b>{v}</b>{note && <i title={note}>{note}</i>}</div>;
+  const plain = means(k);
+  return <div className={big ? "big" : ""} title={plain}><span className={plain ? "term" : ""}>{k}</span><Roll v={v} />{note && <i title={note}>{note}</i>}</div>;
 }

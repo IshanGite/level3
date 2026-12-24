@@ -4,135 +4,126 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { screen, need, saved, type Slice, type Frame } from "./db";
 import type { Param } from "./sql";
+import { decodeLayout, dock, drop, encodeLayout, find, freeId, insert, mapNode, panels, resizeAt, swap, type Drop, type Link, type Node } from "./desk/layout";
+import { follow, subjectOf } from "./desk/link";
+import { DESKS, TODAY } from "./desk/desks";
 
-export const FIRST_DAY = "2019-01-01";
-export const TODAY = "2026-12-21";
+export { DESKS, FIRST_DAY, TODAY, type Desk } from "./desk/desks";
+export { panels, type Panel, type Node } from "./desk/layout";
 
-export type Panel = { id: string; cmd: string };            // cmd is a terminal command, e.g. "MARK medallia"
-export type Split = { dir: "row" | "col"; ratio: number; a: Node; b: Node };
-export type Node = Panel | Split;
-export const isSplit = (n: Node): n is Split => (n as Split).dir !== undefined;
-
-type State = { day: string; layout: Node; focus: string };
-// Desks: whole layouts on one key. Each opens on a day that shows what it is for.
-export type Desk = { key: string; name: string; what: string; day: string; layout: string };
-export const DESKS: Desk[] = [
-  { key: "1", name: "MARKET", what: "Private credit and private shares, now", day: TODAY,
-    layout: "R40(p1:WALL%20LOAN,C54(p2:BOOK%20databricks,p3:CROSS))" },
-  { key: "2", name: "CREDIT", what: "One troubled loan and everyone who holds it", day: TODAY,
-    layout: "R36(p1:WALL%20LOAN,C52(p2:BOOK%20medallia,R50(p3:MARK%20medallia,p4:GAP%20LOAN)))" },
-  { key: "3", name: "VENTURE", what: "Four private companies as order books", day: TODAY,
-    layout: "R50(C50(p1:BOOK%20anthropic,p2:BOOK%20databricks),C50(p3:BOOK%20stripe,p4:BOOK%20canva))" },
-  { key: "4", name: "SVB 2022", what: "Banks, 100 days before Silicon Valley Bank failed", day: "2022-11-30",
-    layout: "R42(p1:WALL%20BANK,C50(p2:BANK,p3:MARK%20bank%3A719739))" },
-  { key: "5", name: "CONTRACT", what: "A startup's payout, worked out from its charter", day: "2024-11-20",
-    layout: "R58(p1:DEAL%20servicetitan%20AT%207B,C55(p2:BOOK%20servicetitan,p3:MARK%20servicetitan))" },
-  { key: "6", name: "REWIND", what: "Press play: four years of private-market opinions arriving", day: TODAY,
-    layout: "R66(p1:REWIND,C50(p2:BOOK%20databricks,p3:BOOK%20medallia))" },
-  { key: "7", name: "WORTH", what: "You own shares in a private company: what are they worth?", day: TODAY,
-    layout: "R50(p1:WORTH%20databricks,p2:FIRST)" },
-  { key: "8", name: "COMPANY", what: "One listed company: price, accounts, value and owners", day: TODAY,
-    layout: "R52(C56(p1:STOCK%20NVDA,p2:FA%20NVDA),C56(p3:VALUE%20NVDA,p4:OWN%20NVDA))" },
-  { key: "9", name: "SCREEN", what: "Type a rule and replay it over every listed company since 2019", day: TODAY,
-    layout: "p1:SCREEN%20cap%20%3E%201B%20and%20roe%20%3E%2015%25%20and%20rank%28fcf_yield%29%20%3E%200.8" },
-  { key: "0", name: "RATES", what: "The bonds that sank Silicon Valley Bank, priced any day", day: "2023-03-09",
-    layout: "R50(p1:CURVE,C50(p2:BOND%201.5%25%2010%20BOUGHT%202021-06-30,p3:MARK%20bank%3A719739))" },
-];
+/** `full`: the panel that fills the screen, or "". */
+type State = { day: string; layout: Node; focus: string; full: string };
+type Undo = Pick<State, "day" | "layout" | "focus">;
 
 const subs = new Set<() => void>();
-let state: State = { day: TODAY, layout: decodeLayout(DESKS[0].layout), focus: "p1" };
-
-export function openDesk(d: Desk): void {
-  set({ day: d.day, layout: decodeLayout(d.layout), focus: "p1" });
-}
+let state: State = { day: TODAY, layout: decodeLayout(DESKS[0].layout), focus: "p1", full: "" };
+let past: Undo[] = [], ahead: Undo[] = [], stamp = "", stamped = 0;
 
 export function get(): State { return state; }
-export function set(patch: Partial<State>): void {
+/** Change the state. `as` names the change so it can be undone; the same name again within a second is one step (a drag, a slider). */
+export function set(patch: Partial<State>, as = ""): void {
+  if (as) {
+    const now = Date.now(), { day, layout, focus } = state;
+    if (as !== stamp || now - stamped > 1000) { past = [...past.slice(-59), { day, layout, focus }]; ahead = []; }
+    stamp = as; stamped = now;
+  }
   state = { ...state, ...patch };
+  const ids = panels(state.layout).map((p) => p.id);
+  if (!ids.includes(state.focus)) state.focus = ids[0];
+  if (state.full && !ids.includes(state.full)) state.full = "";
   subs.forEach((f) => f());
   writeHash();
 }
 export function useAppState(): State {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
 }
+function step(from: Undo[], to: Undo[]): void {
+  const s = from.pop();
+  if (!s) return;
+  to.push({ day: state.day, layout: state.layout, focus: state.focus });
+  stamp = "";
+  set({ ...s, full: "" });
+}
+export const undo = () => step(past, ahead);
+export const redo = () => step(ahead, past);
+export const canUndo = () => past.length > 0;
+
+export function openDesk(d: { day: string; layout: string }): void {
+  set({ day: d.day, layout: decodeLayout(d.layout), focus: "p1", full: "" }, `desk ${d.layout}`);
+}
 
 // ---------------------------------------------------------------- layout edits
 
-let nextId = 1;
-export function newId(): string {
-  const used = new Set(panels(state.layout).map((p) => p.id));
-  while (used.has(`p${nextId}`)) nextId++;
-  return `p${nextId}`;
-}
-export function panels(n: Node): Panel[] { return isSplit(n) ? [...panels(n.a), ...panels(n.b)] : [n]; }
-
-function mapNode(n: Node, f: (p: Panel) => Node): Node {
-  return isSplit(n) ? { ...n, a: mapNode(n.a, f), b: mapNode(n.b, f) } : f(n);
-}
+/** Change one panel's command. If the panel is linked, the panels it is linked to turn to the same subject. */
 export function setCmd(id: string, cmd: string): void {
-  set({ layout: mapNode(state.layout, (p) => (p.id === id ? { ...p, cmd } : p)) });
+  const it = find(state.layout, id);
+  if (!it || it.cmd === cmd) return;
+  let layout = mapNode(state.layout, (p) => (p.id === id ? { ...p, cmd } : p));
+  const was = subjectOf(it.cmd), is = subjectOf(cmd);
+  if (it.link && is && !(was?.kind === is.kind && was.name.toUpperCase() === is.name.toUpperCase())) {
+    layout = mapNode(follow(layout, it.link, cmd).layout, (p) => (p.id === id ? { ...p, cmd } : p));
+  }
+  set({ layout }, `cmd ${id} ${cmd.split(" ")[0]}`);
+}
+/** Offer a click in a linked panel to its group. False when nothing in the group could show it. */
+export function tellGroup(id: string, cmd: string): boolean {
+  const link = find(state.layout, id)?.link;
+  const { layout, moved } = link ? follow(state.layout, link, cmd) : { layout: state.layout, moved: 0 };
+  if (moved) set({ layout }, `group ${cmd}`);
+  return moved > 0;
 }
 export function split(id: string, dir: "row" | "col", cmd: string): string {
-  const nid = newId();
-  set({ layout: mapNode(state.layout, (p) => (p.id === id ? { dir, ratio: 0.5, a: p, b: { id: nid, cmd } } : p)), focus: nid });
+  const nid = freeId(state.layout), link = find(state.layout, id)?.link;
+  set({ layout: insert(state.layout, id, { id: nid, cmd, ...(link ? { link } : {}) }, dir === "row" ? "right" : "bottom"), focus: nid, full: "" }, `split ${nid}`);
   return nid;
 }
 export function close(id: string): void {
-  const drop = (n: Node): Node | null => {
-    if (!isSplit(n)) return n.id === id ? null : n;
-    const a = drop(n.a), b = drop(n.b);
-    if (!a) return b; if (!b) return a;
-    return { ...n, a, b };
-  };
-  const layout = drop(state.layout);
-  if (layout) set({ layout, focus: panels(layout)[0].id });
+  const layout = drop(state.layout, id);
+  if (layout) set({ layout, full: "" }, `close ${id}`);
 }
-export function resize(path: string, ratio: number): void {
-  const walk = (n: Node, p: string): Node => {
-    if (!isSplit(n)) return n;
-    if (p === "") return { ...n, ratio: Math.min(0.85, Math.max(0.15, ratio)) };
-    return p[0] === "a" ? { ...n, a: walk(n.a, p.slice(1)) } : { ...n, b: walk(n.b, p.slice(1)) };
-  };
-  set({ layout: walk(state.layout, path) });
+export const resize = (path: string, ratio: number) => set({ layout: resizeAt(state.layout, path, ratio) }, `size ${path}`);
+export function move(id: string, to: Drop): void {
+  const layout = to.side === "swap" ? swap(state.layout, id, to.at!) : dock(state.layout, id, to.at, to.side);
+  if (layout !== state.layout) set({ layout, focus: id }, `move ${id} ${Date.now()}`);
+}
+export const setLink = (id: string, link: Link | undefined) =>
+  set({ layout: mapNode(state.layout, (p) => (p.id === id ? { id: p.id, cmd: p.cmd, ...(link ? { link } : {}) } : p)) }, `link ${id}`);
+export const toggleFull = (id: string) => set({ focus: id, full: state.full === id ? "" : id });
+
+// ---------------------------------------------------------------- saved layouts and recent commands, kept in this browser only
+
+export type Saved = { name: string; day: string; layout: string };
+const read = <T,>(k: string): T[] => { try { const v = JSON.parse(localStorage.getItem(k) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: it lasts until the tab closes */ } };
+let mine: Saved[] = read<Saved>("level3.layouts").filter((x) => { try { decodeLayout(x.layout); return typeof x.name === "string"; } catch { return false; } });
+let recent: string[] = read<string>("level3.recent").filter((x) => typeof x === "string");
+export const savedLayouts = () => mine;
+export const recentCmds = () => recent;
+export function saveLayout(name: string): void {
+  mine = [...mine.filter((x) => x.name !== name), { name, day: state.day, layout: encodeLayout(state.layout) }];
+  write("level3.layouts", mine); state = { ...state }; subs.forEach((f) => f());
+}
+export function forgetLayout(name: string): void {
+  mine = mine.filter((x) => x.name !== name);
+  write("level3.layouts", mine); state = { ...state }; subs.forEach((f) => f());
+}
+export function remember(cmd: string): void {
+  recent = [cmd, ...recent.filter((x) => x !== cmd)].slice(0, 12);
+  write("level3.recent", recent);
 }
 
 // ---------------------------------------------------------------- URL
 
-// #d=2022-11-30&f=p1&l=<layout>  where layout is compact: R55(p1:BANK,C50(...,...))
-export function encodeLayout(n: Node): string {
-  // A SCREEN rule has brackets of its own, and encodeURIComponent leaves those alone.
-  if (!isSplit(n)) return `${n.id}:${encodeURIComponent(n.cmd).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))}`;
-  return `${n.dir === "row" ? "R" : "C"}${Math.round(n.ratio * 100)}(${encodeLayout(n.a)},${encodeLayout(n.b)})`;
-}
-export function decodeLayout(s: string): Node {
-  let i = 0;
-  const node = (): Node => {
-    if (s[i] === "R" || s[i] === "C") {
-      const dir = s[i] === "R" ? "row" : "col";
-      const open = s.indexOf("(", i);
-      const ratio = Number(s.slice(i + 1, open)) / 100;
-      i = open + 1;
-      const a = node(); if (s[i++] !== ",") throw new Error("bad layout");
-      const b = node(); if (s[i++] !== ")") throw new Error("bad layout");
-      return { dir, ratio, a, b };
-    }
-    const m = /^(p\d+):([^,()]*)/.exec(s.slice(i));
-    if (!m) throw new Error("bad layout");
-    i += m[0].length;
-    return { id: m[1], cmd: decodeURIComponent(m[2]) };
-  };
-  const n = node();
-  if (i !== s.length) throw new Error("bad layout");
-  return n;
-}
+// #d=2022-11-30&f=p1&l=<layout>  see desk/layout.ts. z=p1 means that panel fills the screen.
 let writing = false, later = 0;
 // Browsers limit how often a page may change its address, so a moving clock writes it once it rests.
 function writeHash(): void {
   clearTimeout(later);
-  later = window.setTimeout(writeNow, 300);
+  later = window.setTimeout(showHash, 300);
 }
-function writeNow(): void {
-  const h = `#d=${state.day}&f=${state.focus}&l=${encodeLayout(state.layout)}`;
+/** Put this view in the address bar now. */
+export function showHash(): void {
+  const h = `#d=${state.day}&f=${state.focus}${state.full ? `&z=${state.full}` : ""}&l=${encodeLayout(state.layout)}`;
   if (location.hash !== h) { writing = true; history.replaceState(null, "", h); writing = false; }
 }
 export function readHash(): void {
@@ -143,10 +134,12 @@ export function readHash(): void {
   const d = p.get("d");
   if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) patch.day = d;
   try { const l = p.get("l"); if (l) patch.layout = decodeLayout(l); } catch { /* keep the default */ }
-  const f = p.get("f"); if (f) patch.focus = f;
+  const ids = panels(patch.layout ?? state.layout).map((x) => x.id), f = p.get("f") ?? "", z = p.get("z") ?? "";
+  patch.focus = ids.includes(f) ? f : ids[0];
+  patch.full = ids.includes(z) ? z : "";
   state = { ...state, ...patch };
 }
-window.addEventListener("hashchange", () => { if (!writing) { readHash(); subs.forEach((f) => f()); } });
+window.addEventListener("hashchange", () => { if (!writing && !location.hash.startsWith("#guide=")) { readHash(); subs.forEach((f) => f()); } });
 
 // ---------------------------------------------------------------- queries
 
@@ -193,6 +186,8 @@ export function useScreen(name: string | null, kinds: Slice[], params: Record<st
     if (r.busy) r.pending = job; else go(job);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  // A panel whose command changed starts a new set of answers; one that is still on screen belongs in it.
+  useEffect(() => { if (name && res?.frame) answers.set(name, res.frame); }, [answers, name, res]);
   return res;
 }
 

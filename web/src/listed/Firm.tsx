@@ -1,4 +1,4 @@
-// One listed company, seen eight ways. The strip at the top flips between them without losing the company.
+// One listed company, seen nine ways. The strip at the top flips between them without losing the company.
 import { useEffect, useMemo, useState } from "react";
 import { FIRMS, type Cmd } from "../commands";
 import { set, took, useScreen } from "../state";
@@ -11,15 +11,16 @@ import { Stock } from "./Stock";
 import { Fa } from "./Fa";
 import { Value } from "./Value";
 import { Default, OptionView } from "./Risk";
+import { Lbo } from "../lbo/Lbo";
 import { broken, times, useStock, Wait, type Common, type FirmProps } from "./parts";
 import { count, edgar, longDate, money, pct, SERIES, sharePrice, signedPct, str } from "../format";
 import type { Row } from "../db";
 
-const VIEW = { STOCK: Stock, FA: Fa, VALUE: Value, PEERS: Peers, OWN: Own, INSIDE: Inside, DEFAULT: Default, OPTION: OptionView };
-const NAME: Record<string, string> = { STOCK: "Price", FA: "Accounts", VALUE: "Value", PEERS: "Peers", OWN: "Owners", INSIDE: "Insiders", DEFAULT: "Default risk", OPTION: "Options" };
+const VIEW = { STOCK: Stock, FA: Fa, VALUE: Value, PEERS: Peers, OWN: Own, INSIDE: Inside, DEFAULT: Default, OPTION: OptionView, LBO: null };
+const NAME: Record<string, string> = { STOCK: "Price", FA: "Accounts", VALUE: "Value", PEERS: "Peers", OWN: "Owners", INSIDE: "Insiders", DEFAULT: "Default risk", OPTION: "Options", LBO: "Buyout" };
 
 export function FirmScreen({ cmd, ...p }: Common & { cmd: Extract<Cmd, { query: string }> & { verb: keyof typeof VIEW } }) {
-  const ready = useCompanies(), c = ready ? findCompany(p.day, cmd.query) : null, View = VIEW[cmd.verb];
+  const ready = useCompanies(), c = ready ? findCompany(p.day, cmd.query) : null, View = cmd.verb === "LBO" ? null : VIEW[cmd.verb];
   useEffect(() => { if (!c) p.setMeta(""); }, [c]);
   if (!ready) return <div className="empty">Loading the list of companies…</div>;
   if (!c) return <div className="empty">No listed company called <b>{cmd.query}</b> had filed accounts or traded by {longDate(p.day)}.<br />Try a ticker, or a later day. Private companies are under BOOK and MARK.</div>;
@@ -27,7 +28,7 @@ export function FirmScreen({ cmd, ...p }: Common & { cmd: Extract<Cmd, { query: 
     <>
       <nav className="tabs firm" aria-label="Views of this company"><b title={`${c.name}. Names and tickers are the latest ones.`}>{c.ticker}</b>
         {FIRMS.map((v) => <button key={v} aria-selected={v === cmd.verb} onClick={() => p.self(`${v} ${cmd.query}`)}>{NAME[v]}</button>)}</nav>
-      <View key={c.cik} {...p} c={c} />
+      {View ? <View key={c.cik} {...p} c={c} /> : <Lbo key={c.cik} {...p} c={c} given={cmd.verb === "LBO" ? cmd.set : {}} />}
     </>
   );
 }

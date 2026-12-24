@@ -4,6 +4,7 @@
   ftd            SEC fails-to-deliver files: they print each stock's previous closing price
   form345        insider trades, and which ticker each company used at the time
   form13f        what large investment managers hold
+  volume         shares traded per stock and day, from the SEC's market structure files
   curve          US Treasury par yields, one file per year
   industry       each company's industry code, read out of the quarterly statement data sets
 
@@ -26,6 +27,7 @@ SEC = "https://www.sec.gov"
 PAGES = SEC + "/data-research/sec-markets-data/"
 FIRST_YEAR = 2019
 LAST_13F = 8          # quarters of holdings to keep
+LAST_VOLUME = 9       # quarters of trading volume to keep
 
 
 def fetch(url: str, dest: pathlib.Path) -> pathlib.Path:
@@ -114,6 +116,12 @@ def main() -> None:
     for u in links("form-13f-data-sets", "form13f")[:LAST_13F]:
         fetch(SEC + u, RAW / "form13f" / u.rsplit("/", 1)[1])
     print("form13f done", flush=True)
+    y, q = dt.date.today().year, (dt.date.today().month - 1) // 3        # the last quarter that has ended; 0 is last year's fourth
+    for back in range(LAST_VOLUME):
+        n = y * 4 + q - 1 - back
+        name = f"{n // 4}_q{n % 4 + 1}.zip"
+        fetch(SEC + "/files/opa/data/market-structure/metrics-individual-security/individual_security_" + name, RAW / "volume" / name)
+    print("volume done", flush=True)
     industries()
     fetch(SEC + "/Archives/edgar/daily-index/xbrl/companyfacts.zip", RAW / "companyfacts.zip")
     print("all done", flush=True)

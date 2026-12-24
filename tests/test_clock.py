@@ -25,13 +25,15 @@ import db
 
 CLAIMS = db.ROOT / "data/public/claims.parquet"
 LISTED = db.ROOT / "data/public/listed"
-CLOCKS = ("visible", "closes", "months", "facts", "owners", "metrics", "curves", "crossed")
+CLOCKS = ("visible", "closes", "months", "facts", "owners", "metrics", "curves", "crossed", "lenders", "positions",
+          "books", "quarters", "volumes", "factors", "traits", "managers", "alikes", "rules", "loans", "deals", "stars")
 DAYS = ["2022-11-30", "2023-03-09", "2024-06-28", "2025-09-30", "2026-06-30"]
 
 PARAMS = {
     "bank": [dict(max_age_days=200, min_assets=50e9), dict(max_age_days=200, min_assets=0)],
     "mark": [dict(asset=a) for a in ("bank:719739", "loan:medallia", "share:databricks", "loan:zendesk")],
     "history": [dict(asset=a) for a in ("loan:medallia", "share:databricks")],
+    "today": [dict(asset=""), dict(asset="share:databricks"), dict(asset="loan:medallia")],
     "gap": [dict(kind=k, min_holders=2, limit=50) for k in ("loan", "share")],
     "assets": [dict()],
     "fund": [dict(holder=h) for h in ("firm:Blackstone", "series:0001678124")],
@@ -53,6 +55,7 @@ PARAMS = {
 
 # Screens over the listed-company tables: Apple (4:1 split in 2020), Nvidia (10:1 in 2024), Silicon Valley Bank (failed March 2023).
 FIRMS = [320193, 1045810, 719739]
+FUNDS = [1067983, 1336528, 1167483]          # Berkshire Hathaway, Pershing Square, Tiger Global
 LISTED_PARAMS = {
     "panel": [{}],
     "stock": [dict(cik=c) for c in FIRMS],
@@ -62,6 +65,19 @@ LISTED_PARAMS = {
     "universe": [dict()],
     "curve": [dict()],
     "crossover": [dict(asset=""), dict(asset="share:figma")],
+    "lenders": [dict()],
+    "holdings": [dict()],
+    "portfolio": [dict(manager=m, custom="") for m in FUNDS] + [dict(manager=0, custom="1045810:40,320193:-25.5")],
+    "market_risk": [dict()],
+    "factor_path": [dict()],
+    "managers": [dict()],
+    "alike": [dict(manager=m) for m in FUNDS],
+    "lbo": [dict()],
+    "rules": [dict()],
+    "terms": [dict()],
+    "deals": [dict()],
+    "stars": [dict()],
+    "lit": [dict(manager=m) for m in FUNDS],
 }
 
 
@@ -148,6 +164,19 @@ WRONG = {
     "t_metric": "revenue * 1000 AS revenue, shares * 1000 AS shares, shares_factor * 7 AS shares_factor",
     "t_curve": "yield + 50 AS yield",
     "t_cross": "entry * 1000 AS entry, 'poison-' || accession_after AS accession_after",
+    "t_lender": "debt * 1000 AS debt, 'poison-' || accession AS accession",
+    "t_position": "value * 1000 AS value",
+    "t_book": "shares * 1000 AS shares",
+    "t_quarter": "px * 1000 AS px",
+    "t_volume": "shares * 1000 AS shares",
+    "t_factor": "pace * 1000 AS pace, list_transform(fresh, lambda x: x * 9) AS fresh, list_transform(settled, lambda x: x * 9) AS settled",
+    "t_trait": "own * 1000 AS own",
+    "t_manager": "value * 1000 AS value, 'poison-' || accession AS accession",
+    "t_alike": "overlap + 2 AS overlap",
+    "t_rule": "value + 9 AS value",
+    "t_loan": "spread * 1000 AS spread",
+    "t_deal": "offer * 1000 AS offer, 'poison-' || accession AS accession",
+    "t_star": "holders + 9 AS holders, value * 1000 AS value",
 }
 
 
@@ -156,6 +185,7 @@ def tables():
     con = db.connect(CLAIMS, LISTED)
     for t in ("t_close", "t_fact", "t_owner"):
         con.execute(f"DELETE FROM {t} WHERE cik NOT IN (SELECT unnest(?))", [FIRMS])
+    con.execute("DELETE FROM t_book WHERE manager NOT IN (SELECT unnest(?))", [FUNDS])
     con.execute("CREATE SCHEMA full_copy")
     for t in db.LISTED:
         con.execute(f"CREATE TABLE full_copy.{t} AS SELECT * FROM main.{t}")

@@ -4,9 +4,9 @@ WITH m AS (
     SELECT * FROM metrics(:day) WHERE known_since > CAST(:day AS DATE) - 500 AND as_of > CAST(:day AS DATE) - 500
     QUALIFY row_number() OVER (PARTITION BY cik ORDER BY known_since DESC, as_of DESC) = 1
 ), p AS (
-    SELECT cik, max(known_since) AS priced, arg_max(paid, known_since) AS paid, arg_max(factor, known_since) AS factor,
-           arg_max(paid * factor, known_since) FILTER (WHERE known_since <= CAST(:day AS DATE) - 335 AND known_since > CAST(:day AS DATE) - 425) AS year_ago
-    FROM months(:day) WHERE known_since > CAST(:day AS DATE) - 425 GROUP BY cik
+    SELECT cik, any_value(priced) AS priced, arg_max(paid, known_since) AS paid, arg_max(factor, known_since) AS factor,
+           arg_max(paid * factor, known_since) FILTER (WHERE known_since <= priced - 350 AND known_since > priced - 425) AS year_ago
+    FROM (SELECT *, max(known_since) OVER (PARTITION BY cik) AS priced FROM months(:day) WHERE known_since > CAST(:day AS DATE) - 525) GROUP BY cik
 ), j AS (
     SELECT m.*, p.priced, p.paid AS price, p.paid * p.factor / p.year_ago - 1 AS ret,
            p.paid * m.shares * p.factor / m.shares_factor AS cap,

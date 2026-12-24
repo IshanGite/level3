@@ -13,10 +13,11 @@ def test_outcomes_recounted_by_hand(day):
     con = db.connect()
     cur = db.screen(con, "first", day=day)
     names = [c[0] for c in cur.description]
-    got = collections.defaultdict(set)
+    got, drawn = collections.defaultdict(set), {}
     for r in cur.fetchall():
         r = dict(zip(names, r))
         got[r["asset"]].add(r["outcome"])
+        drawn[r["asset"], r["holder"]] = [p.split(":") for p in r["path"].split(" ")]
     raw = con.execute("""SELECT asset, holder, as_of, value, weight FROM claims
         WHERE kind = 'loan' AND measure = 'price' AND weight > 0 AND known_since <= CAST(? AS DATE)""", [day]).fetchall()
     sums = collections.defaultdict(lambda: [0.0, 0.0])
@@ -39,4 +40,7 @@ def test_outcomes_recounted_by_hand(day):
         want[a] = ("one quote" if len(there) < 2 else "together" if len(first) > 1 else "already low" if not changed(first[0])
                    else "followed" if any(changed(h) for h in others) else "alone" if any(max(lenders[h]) > q0 for h in others) else "too early")
     assert {a: {o} for a, o in want.items()} == dict(got)
+    for (a, h), path in drawn.items():                       # the threads on the screen are every value that lender filed, in order
+        assert [q for q, _ in path] == [str(q) for q in sorted(loans[a][h])]
+        assert all(abs(float(p) - loans[a][h][q]) <= 0.0051 for (_, p), q in zip(path, sorted(loans[a][h])))
     print(day, collections.Counter(want.values()))

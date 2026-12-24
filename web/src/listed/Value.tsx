@@ -1,14 +1,15 @@
 // VALUE: what a company is worth from the cash it could pay out, and the question turned round: what growth does the price assume?
+import { grains } from "../viz/light";
 import { useEffect, useMemo, useState } from "react";
 import { took, useScreen } from "../state";
 import { Note } from "../Note";
 import { Cell } from "../viz/Book";
-import { Heat } from "../viz/Heat";
+import { Surface } from "../viz/Surface";
 import { simulate, start, value, type Plan } from "../pricer/engine";
 import { FONT, INK, niceTicks, swing, useBox, useDraw } from "../viz/canvas";
 import { industry, shard } from "./companies";
 import { before } from "../viz/Plot";
-import { Slide, useRates, useStock, Wait, yieldAt, type FirmProps } from "./parts";
+import { Bench, Slide, useRates, useStock, Wait, yieldAt, type FirmProps } from "./parts";
 import { longDate, money, pct, SERIES, sharePrice, signedPct } from "../format";
 import { useRef } from "react";
 
@@ -60,17 +61,19 @@ function Work({ c, first, price, on, grew, rf, stand }: FirmProps & { first: Pla
     return { out, pts, ms: performance.now() - t0 };
   }, [plan.wacc, plan.forever, plan.turns, plan.tax, price, g0, g1, m1]);
   const color = useMemo(() => (z: number) => swing(clamp(Math.log2(Math.max(z, price / 16) / price) / 2, -1, 1)), [price]);
+  // Height is how many times the price the shares would be worth: the price itself is half way up.
+  const rise = useMemo(() => (q: number) => clamp(Math.log2(Math.max(q, price / 16) / price) / 4 + 0.5, 0, 1), [price]), marks = useMemo(() => [0.25, 0.5, 1, 2, 4].map((q) => ({ at: rise(q * price), label: q === 1 ? "price" : `${q}×` })), [rise, price]);
   const gap = v.share / price - 1, odd = ["Banks", "Insurance", "Brokers and funds", "Property"].includes(industry(c.sic));
   const xt = niceTicks(g0, g1, 6).map((g) => ({ at: ((g - g0) / (g1 - g0)) * G, label: pct(g) })), yt = niceTicks(0, m1, 4).map((m) => ({ at: (m / m1) * M, label: pct(m) }));
   return (
     <>
       <Note>
-        <b>A discounted cash flow you can argue with.</b> Sales grow at your rate for five years, then slow to the final rate by year ten; margin moves to your target by year five; growth costs money at your sales per dollar invested; each year's cash is discounted back.
+        <b>A discounted cash flow you can argue with: move any number.</b> Sales grow at your rate for five years, then slow to the final rate by year ten; margin moves to your target by year five; growth costs money at your sales per dollar invested; each year's cash is discounted back.
         The starting numbers come from {c.name}'s own filings and the ten-year Treasury ({pct(rf, 1)}) plus 5 points. Growth starts at half of last year's. They are a place to start, not a forecast. Information, not advice.
       </Note>
       {odd && <div className="note warn">▲ {industry(c.sic)}: debt is part of the business here, so a cash-flow value like this one means little.</div>}
       {stand && <div className="note warn">▲ {c.name} does not report operating income, so {stand} stands in for it.</div>}
-      <div className="tele">
+      <Bench rail={<><div className="tele">
         <Cell k="Worth, per share" v={sharePrice(v.share)} big /><Cell k={`Price, ${on}`} v={sharePrice(price)} /><Cell k="Difference" v={signedPct(gap, 0)} />
         <Cell k="Growth the price assumes" v={v.implied == null ? "none fits" : `${pct(v.implied, 1)} a year`} /><Cell k="Sales grew last year" v={signedPct(grew)} />
         <Cell k="Business" v={money(v.firm)} /><Cell k={first.debt >= 0 ? "Net debt" : "Net cash"} v={money(Math.abs(first.debt))} /><Cell k="From after year ten" v={pct(v.end / v.firm)} />
@@ -86,10 +89,10 @@ function Work({ c, first, price, on, grew, rf, stand }: FirmProps & { first: Pla
       <div className="seg">
         {v.implied != null && <button onClick={() => up("growth")(v.implied!)}>Set growth to what the price assumes</button>}
         <button onClick={() => setPlan(first)}>Start again</button>
-        <span>{(G * M).toLocaleString("en-US")} valuations in {map.ms.toFixed(0)} ms, {RUNS.toLocaleString("en-US")} random futures in {sim ? sim.ms.toFixed(0) : "–"} ms</span>
       </div>
+      <p className="foot">{(G * M).toLocaleString("en-US")} valuations in {map.ms.toFixed(0)} ms, {RUNS.toLocaleString("en-US")} random futures in {sim ? sim.ms.toFixed(0) : "–"} ms</p></>}>
       <div className="two side">
-        <Heat cols={G} rows={M} v={map.out} color={color} x={xt} y={yt} title="Growth → margin ↑ · blue: worth more than the price" path={{ pts: map.pts, label: "what the price assumes" }}
+        <Surface fmt={sharePrice} lift={rise} z={marks} cols={G} rows={M} v={map.out} color={color} x={xt} y={yt} title="Growth → margin ↑ · blue: worth more than the price" path={{ pts: map.pts, label: "what the price assumes" }}
           here={{ c: ((plan.growth - g0) / (g1 - g0)) * G, r: (plan.target / m1) * M }} onPick={(k, r) => setPlan((o) => ({ ...o, growth: g0 + ((k + 0.5) / G) * (g1 - g0), target: ((r + 0.5) / M) * m1 }))}
           tip={(k, r, z) => [`${sharePrice(z)} a share, ${signedPct(z / price - 1, 0)}`, `growth ${pct(g0 + ((k + 0.5) / G) * (g1 - g0), 1)}, margin ${pct(((r + 0.5) / M) * m1, 1)}`, "click to use these"]} label="Value per share for every growth rate and margin" />
         {sim && <Spread sim={sim} price={price} />}
@@ -97,6 +100,7 @@ function Work({ c, first, price, on, grew, rf, stand }: FirmProps & { first: Pla
       <div className="scroll low"><table className="dt tight"><thead><tr><th>Year</th>{v.years.map((_, i) => <th key={i}>{i + 1}</th>)}<th>After</th></tr></thead><tbody>
         {([["Sales", "revenue"], ["Operating income", "ebit"], ["Reinvested", "reinvest"], ["Cash left", "cash"], ["Worth today", "pv"]] as const).map(([name, k]) => <tr key={k}><td>{name}</td>{v.years.map((y, i) => <td key={i}>{money(y[k])}</td>)}<td>{k === "pv" ? money(v.end) : ""}</td></tr>)}
       </tbody></table></div>
+      </Bench>
     </>
   );
 }
@@ -107,10 +111,10 @@ function Spread({ sim, price }: { sim: NonNullable<ReturnType<typeof simulate>>;
   useDraw(cv, w, h, (g) => {
     const L = 10, R = 10, T = 34, B = 18, lo = Math.min(sim.lo, price * 0.9), hi = Math.max(sim.hi, price * 1.1), n = sim.bins.length, step = (sim.hi - sim.lo) / n, top = Math.max(...sim.bins);
     const X = (v: number) => L + ((v - lo) / (hi - lo)) * (w - L - R); if (w < 80 || h < 70) return;
-    g.font = `10px ${FONT}`;
+    g.font = `11px ${FONT}`;
     sim.bins.forEach((b, i) => {
       const a = sim.lo + i * step, x = X(a), bh = (b / top) * (h - T - B), on = mx != null && mx >= x && mx < X(a + step);
-      g.fillStyle = a + step / 2 >= price ? SERIES[0] : SERIES[1]; g.globalAlpha = on ? 1 : 0.8; g.fillRect(x, h - B - bh, Math.max(1, X(a + step) - x - 1), bh); g.globalAlpha = 1;
+      grains(g, x, Math.max(3, X(a + step) - x), h - B, h - B - Math.max(b ? 4 : 0, bh), a + step / 2 >= price ? SERIES[0] : SERIES[1], on || mx == null ? 1 : 0.55);
       if (on) { g.fillStyle = INK.hi; g.textAlign = "left"; g.fillText(`${sharePrice(a)} to ${sharePrice(a + step)}: ${pct(b / RUNS, 1)} of futures`, L, 23); }
     });
     g.strokeStyle = INK.axis; g.beginPath(); g.moveTo(L, h - B + 0.5); g.lineTo(w - R, h - B + 0.5); g.stroke();

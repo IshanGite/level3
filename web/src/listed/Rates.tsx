@@ -4,12 +4,12 @@ import { set, took } from "../state";
 import type { Cmd } from "../commands";
 import { Note } from "../Note";
 import { Cell } from "../viz/Book";
-import { Heat } from "../viz/Heat";
+import { Surface } from "../viz/Surface";
 import { Plot } from "../viz/Plot";
 import { ICE, ms, rgb } from "../viz/canvas";
 import { bond, curvePoints } from "../pricer/engine";
 import { useEngine } from "./Value";
-import { Slide, useRates, Wait, yieldAt, type Common } from "./parts";
+import { Bench, Slide, useRates, Wait, yieldAt, type Common } from "./parts";
 import { addDays, longDate, pct, SERIES, signedPct } from "../format";
 
 const term = (y: number) => (y < 1 ? `${Math.round(y * 12)}m` : `${y}y`);
@@ -51,13 +51,15 @@ export function CurveScreen({ day, open, setMeta }: Common) {
         <Cell k="10y − 2y, points" v={points(view.gap)} note={view.gap < 0 ? `below zero for ${view.below} month ends` : undefined} />
       </div>
       <div className="seg"><button onClick={() => open(`BOND ${(Math.round(yieldAt(view.now, 10) * 800) / 8).toFixed(3).replace(/\.?0+$/, "")}% 10`)}>Price a bond off this ↗</button></div>
-      <Plot lines={view.curve} xTicks={XT} xFmt={(x) => `${(x * x).toFixed(1)} years`} fmt={(v) => pct(v, 1)} title="Yield by years to maturity" label="Treasury yield curve" />
-      <div className="two side">
-        <Plot lines={view.ten} time fmt={(v) => pct(v, 1)} title="Month ends" onPick={(x) => set({ day: new Date(x).toISOString().slice(0, 10) })} label="Two and ten year yields" />
-        <Plot lines={view.slope} time zero fmt={points} title="10 years less 2, in points" onPick={(x) => set({ day: new Date(x).toISOString().slice(0, 10) })} label="Slope of the curve" />
-      </div>
-      <Heat cols={n} rows={TERMS.length} v={view.heat} color={color} x={view.years} y={TERMS.map((y, i) => ({ at: i + 0.5, label: term(y) }))} title={`Yield, month end by maturity · black 0% to white ${pct(view.top, 1)}`} here={{ c: view.z + 0.5, r: 8.5 }}
+      <div className="hero">
+      <Surface fmt={(q) => pct(q)} every={[12, 1]} rings={18} cols={n} rows={TERMS.length} v={view.heat} color={color} x={view.years} y={TERMS.map((y, i) => ({ at: i + 0.5, label: term(y) }))} title={`Yield, month end by maturity`} here={{ c: view.z + 0.5, r: 8.5 }}
         tip={(k, r, v) => [`${pct(v, 2)} for ${term(TERMS[r])}`, rates.days[k], "click to go there"]} onPick={(k) => set({ day: rates.days[k] })} label="Every month end's yield curve" />
+        <div className="heroside">
+          <Plot lines={view.curve} xTicks={XT} xFmt={(x) => `${(x * x).toFixed(1)} years`} fmt={(v) => pct(v, 1)} title="Yield by years to maturity" label="Treasury yield curve" />
+          <Plot lines={view.ten} time fmt={(v) => pct(v, 1)} title="Month ends" onPick={(x) => set({ day: new Date(x).toISOString().slice(0, 10) })} label="Two and ten year yields" />
+          <Plot lines={view.slope} time zero fmt={points} title="10 years less 2, in points" onPick={(x) => set({ day: new Date(x).toISOString().slice(0, 10) })} label="Slope of the curve" />
+        </div>
+      </div>
     </>
   );
 }
@@ -90,7 +92,7 @@ export function BondScreen({ day, open, self, setMeta, cmd }: Common & { cmd: Ex
         <b>A Treasury bond paying {c} a year for {cmd.years} years{cmd.bought ? `, bought on ${view.bought}` : ""}.</b> A bond's payments never change, so when new bonds pay more, nobody gives full price for the old one. Each payment is discounted on the curve of that day.
         {cmd.bought && " A bank may hold a bond like this and not show the loss, as long as it says it will never sell. Silicon Valley Bank had to sell."} Priced from the published curve, so it can differ a little from a real bond's quote.
       </Note>
-      <div className="tele">
+      <Bench rail={<><div className="tele">
         <Cell k={`Price, ${rates.days[z]}`} v={now.clean.toFixed(2)} big /><Cell k={cmd.bought ? "Change since bought" : "Against 100"} v={signedPct(now.clean / (cmd.bought ? view.first.clean : 100) - 1)} />
         <Cell k="Yield" v={pct(now.yld, 2)} note={cmd.bought ? `was ${pct(view.first.yld, 2)}` : undefined} /><Cell k="Years left" v={view.left.toFixed(1)} /><Cell k="Duration" v={now.duration.toFixed(2)} note="years" /><Cell k="Convexity" v={now.convexity.toFixed(1)} />
         <Cell k="Lost per 0.01 point, on $1M" v={`$${(now.dv01 * 1e4).toFixed(0)}`} />
@@ -101,7 +103,7 @@ export function BondScreen({ day, open, self, setMeta, cmd }: Common & { cmd: Ex
         <button onClick={() => open("BANK")}>Banks holding losses like this ↗</button>
       </div>
       <div className="sliders"><Slide label="Yields move by, points" value={shift} min={-300} max={300} step={5} fmt={(v) => points(v / 1e4)} onChange={setShift} />
-        <p className="say">{shift && moved ? <>Price <b>{moved.clean.toFixed(2)}</b>, {signedPct(moved.clean / now.clean - 1)}. Duration alone would say {signedPct((-now.dv01 * shift) / now.clean)}.</> : "Move the slider to shift the whole curve."}</p></div>
+        <p className="say">{shift && moved ? <>Price <b>{moved.clean.toFixed(2)}</b>, {signedPct(moved.clean / now.clean - 1)}. Duration alone would say {signedPct((-now.dv01 * shift) / now.clean)}.</> : "Move the slider to shift the whole curve."}</p></div></>}>
       {hist && <Plot lines={hist.p} refs={hist.refs} time fmt={(v) => v.toFixed(0)} title="Price at each month end since it was bought" more={(x) => { const k = view.path!.x.indexOf(x); return k < 0 ? [] : [["yield", pct(view.path!.yl[k], 2)]]; }} onPick={(x) => set({ day: new Date(x).toISOString().slice(0, 10) })} label="Bond price since purchase" />}
       <div className="two side">
         <Plot lines={view.moves} fmt={(v) => v.toFixed(0)} xFmt={(x) => points(x / 1e4)} marks={[{ x: shift, label: "", text: "the slider" }]} title="If every yield moved" label="Price against a shift in yields" />
@@ -109,6 +111,7 @@ export function BondScreen({ day, open, self, setMeta, cmd }: Common & { cmd: Ex
           {curve.years.map((y, i) => ({ y, i })).filter(({ i }) => Math.abs(now.keys[i]) > big * 0.002).map(({ y, i }) => <tr key={i}><td>{term(Math.round(y * 12) / 12)}</td><td>{pct(curve.yields[i], 2)}</td><td>{now.keys[i] < 0 ? "−" : "+"}${Math.abs(now.keys[i] * 1e4).toFixed(0)}<i className="bar" style={{ width: `${(Math.abs(now.keys[i]) / big) * 100}%`, background: now.keys[i] > 0 ? SERIES[1] : undefined }} /></td></tr>)}
         </tbody></table></div>
       </div>
+      </Bench>
     </>
   );
 }

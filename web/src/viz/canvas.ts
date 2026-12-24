@@ -1,7 +1,7 @@
 // Shared drawing helpers: a crisp canvas that follows its box, colour ramps, and date maths.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-export const FONT = "ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace";
+export const FONT = '"L3", "Helvetica Neue", Arial, sans-serif';
 export const INK = { hi: "#f4f7f9", ink: "#d5dce1", mid: "#93a0aa", low: "#6f7c87", line: "#1c2227", axis: "#39424a", bg: "#000000" };
 export const DAY = 864e5;
 export const ms = (d: unknown) => Date.parse(String(d).slice(0, 10) + "T00:00:00Z");

@@ -1,5 +1,6 @@
 // CROSSOVER: a private company's value is an opinion until the day it lists. Then the market answers.
 // Every fund's private price, turned into public shares by what the stake became, against that first close.
+import { brackets, orb } from "../viz/light";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { set, took, useScreen } from "../state";
 import { nameOf } from "../directory";
@@ -55,15 +56,15 @@ function Ladder({ deals, on, onPick }: { deals: Deal[]; on: Deal; onPick: (a: st
   const row = (h - T - B) / deals.length, X = (v: number) => L + (Math.log(v / lo) / Math.log(hi / lo)) * (w - L - R);
   useDraw(cv, w, h, (g) => {
     if (w < 200 || h < 80) return;
-    g.font = `10px ${FONT}`; g.lineWidth = 1;
+    g.font = `11px ${FONT}`; g.lineWidth = 1;
     let end = -1; for (const t of [0.1, 0.25, 0.5, 1, 2, 4, 8]) { if (t < lo || t > hi) continue; const p = Math.round(X(t)) + 0.5; g.strokeStyle = t === 1 ? "#fff" : INK.line; g.beginPath(); g.moveTo(p, T - 4); g.lineTo(p, h - B); g.stroke(); g.fillStyle = t === 1 ? INK.hi : INK.low; g.textAlign = "center"; if (p - 14 > end) { g.fillText(`${t}×`, p, h - 8); end = p + 14; } }
     g.textAlign = "left"; g.fillStyle = INK.mid; g.fillText("Last private value ÷ first public close, log scale", 8, 8);
     g.fillStyle = SERIES[0]; g.fillRect(8, 17, 8, 8); g.fillStyle = INK.mid; g.fillText("a fund", 20, 21); g.fillStyle = "#fff"; g.fillRect(66, 16, 2, 10); g.fillStyle = INK.mid; g.fillText("their middle", 72, 21); g.strokeStyle = SERIES[1]; g.lineWidth = 1.5; g.strokeRect(156, 17, 7, 7); g.fillText("share price since", 168, 21);
     deals.forEach((d, i) => {
-      const y = T + row * (i + 0.5); if (d === on || i === hot) { g.fillStyle = d === on ? "#16202a" : "#0d1318"; g.fillRect(0, T + row * i, w, row); }
+      const y = T + row * (i + 0.5); if (d === on || i === hot) { brackets(g, 1, T + row * i, w - 2, row, 5, d === on ? "#fff" : "#6f7c87"); }
       g.fillStyle = d === on ? INK.hi : INK.ink; g.fillText(clip(g, d.name, L - 16), 8, y);
       const m = X(d.mid); g.strokeStyle = SERIES[0]; g.globalAlpha = 0.5; g.lineWidth = 1; g.beginPath(); g.moveTo(m, y); g.lineTo(X(1), y); g.stroke();
-      g.fillStyle = SERIES[0]; for (const r of d.final) { g.beginPath(); g.arc(X(n(r.entry) / d.open), y, 4, 0, 7); g.fill(); } g.globalAlpha = 1;
+      g.fillStyle = SERIES[0]; for (const r of d.final) { orb(g, X(n(r.entry) / d.open), y, 4.5, SERIES[0]); } g.globalAlpha = 1;
       if (d.last > 0) { g.strokeStyle = SERIES[1]; g.lineWidth = 1.5; g.strokeRect(X(d.last / d.open) - 3.5, y - 3.5, 7, 7); }
       g.fillStyle = "#fff"; g.fillRect(m - 1, y - 6, 2, 12);
     });

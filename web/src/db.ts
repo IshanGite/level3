@@ -10,7 +10,8 @@ import { SQL, bind, type Param } from "./sql";
 
 export type Kind = "bank" | "loan" | "share";
 /** A part of the data that is loaded on first use: one kind of claim, or one file about listed companies. */
-export type Slice = Kind | "metrics" | "months" | "curve" | "crossover" | `${"price" | "facts" | "owners" | "metric"}-${string}`;
+export type Slice = Kind | "metrics" | "months" | "curve" | "crossover" | "lender" | "position"
+  | "quarter" | "volume" | "factor" | "manager" | "alike" | "rule" | "terms" | "deal" | "star" | `${"price" | "facts" | "owners" | "metric" | "book" | "trait"}-${string}`;
 export type Row = Record<string, unknown>;
 export const CLAIMS_URL = new URL("data/claims.parquet", document.baseURI).href;
 
@@ -63,7 +64,8 @@ async function start(): Promise<void> {
 }
 
 // The same files fill the same tables in pipeline/db.py.
-const TABLE: Record<string, string> = { price: "t_close", facts: "t_fact", owners: "t_owner", metrics: "t_metric", metric: "t_metric", months: "t_month", curve: "t_curve", crossover: "t_cross" };
+const TABLE: Record<string, string> = { price: "t_close", facts: "t_fact", owners: "t_owner", metrics: "t_metric", metric: "t_metric", months: "t_month", curve: "t_curve", crossover: "t_cross", lender: "t_lender", position: "t_position",
+  book: "t_book", quarter: "t_quarter", volume: "t_volume", factor: "t_factor", trait: "t_trait", manager: "t_manager", alike: "t_alike", rule: "t_rule", terms: "t_loan", deal: "t_deal", star: "t_star" };
 const isKind = (s: Slice): s is Kind => s === "bank" || s === "loan" || s === "share";
 
 /** Load a slice on first use. A failed download is forgotten, so the next question tries again. */
@@ -124,6 +126,7 @@ function frame(t: import("apache-arrow").Table): Frame {
     if (v == null) return null;
     if (k.startsWith("Date")) return new Date(Number(v)).toISOString().slice(0, 10);
     if (typeof v === "bigint") return Number(v);
+    if (k.startsWith("List")) return Array.from(v as Iterable<number>);
     return v;
   };
   const get = (r: number, c: number) => norm(cols[c].get(r), kinds[c]);

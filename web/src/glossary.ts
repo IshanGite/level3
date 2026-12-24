@@ -1,0 +1,27 @@
+/** Desk words in plain English, shown when the pointer rests on one. Labels use the desk word; this is for everybody else. */
+export const MEANS: Record<string, string> = {
+  "Median IRR": "Internal rate of return: what the buyer's money earns a year. Half of the futures do better, half worse.",
+  "MOIC": "Multiple of invested capital: money out divided by money in.",
+  "Middle half": "A quarter of futures end below the first number, a quarter above the second.",
+  "P(loss)": "The share of futures in which the buyer gets back less than it put in.",
+  "P(shortfall)": "The share of futures in which the company needs more cash than its loan and a 15% credit line allow.",
+  "P(lender loss)": "The share of futures in which the sale does not repay the first loan.",
+  "Entry": "What the buyer pays for the shares and the old debt, less cash, as a multiple of a year's EBITDA.",
+  "Total uses": "Everything that has to be paid for on day one: shares, old debt and fees.",
+  "Sponsor equity": "The fund's own money, the part that is not borrowed.",
+  "Debt": "All the new loans.",
+  "Interest cover": "A year of EBITDA divided by a year of interest. Below 1.5× is thin.",
+  "Direct lending": "What private lenders charged on new loans in the last half year, over the base rate. The middle of all of them.",
+  "Priced": "The day of the share price used here.",
+  "Premium": "How far above the last share price the buyer pays.",
+  "First lien": "The loan repaid first if things go wrong, in years of EBITDA.",
+  "Junior PIK": "A second loan, repaid after the first. Its interest is added to the debt instead of being paid in cash.",
+  "Exit": "The year the fund sells the company.",
+  "Growth": "Extra sales growth a year, on top of each future's own.",
+  "Margin": "Extra profit margin reached over two years, on top of each future's own.",
+  "Base rate": "Moves the whole path of the interest rate loans are priced from.",
+  "Spread": "What the lender charges on top of the base rate.",
+  "Exit multiple": "Sell for more or less than the market would then pay.",
+  "Hurdle": "The return the fund wants from the median future.",
+};
+export const means = (label: string) => MEANS[label] ?? Object.entries(MEANS).find(([k]) => label.startsWith(k + " ") || label.startsWith(k + ","))?.[1];

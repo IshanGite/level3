@@ -1,6 +1,7 @@
 // A surface as colour: one cell per pair of values, a reading under the mouse, a line where something changes sign.
 import { useMemo, useRef, useState } from "react";
 import { FONT, INK, useBox, useDraw, type RGB } from "./canvas";
+import { plate } from "./light";
 
 export type Tick = { at: number; label: string };                // at: 0 is the first cell's left or bottom edge
 type Props = {
@@ -39,7 +40,7 @@ export function Heat({ cols, rows, v, color, x, y, title, here, path, tip, onPic
   };
   useDraw(cv, w, h, (g) => {
     if (pw < 20 || ph < 20) return;
-    g.font = `10px ${FONT}`; g.imageSmoothingEnabled = false;
+    g.font = `11px ${FONT}`; g.imageSmoothingEnabled = false;
     g.drawImage(image, L, T, pw, ph);
     g.strokeStyle = INK.axis; g.strokeRect(L - 0.5, T - 0.5, pw + 1, ph + 1);
     g.fillStyle = INK.low; g.textAlign = "right";
@@ -64,7 +65,7 @@ export function Heat({ cols, rows, v, color, x, y, title, here, path, tip, onPic
     const text = tip(hot.c, hot.r, v[hot.r * cols + hot.c]), tw = Math.max(...text.map((t) => g.measureText(t).width)) + 16, th = text.length * 13 + 7;
     const px = X(hot.c + 0.5), py = Y(hot.r + 0.5), tx = px + 12 + tw > w ? Math.max(2, px - 12 - tw) : px + 12, ty = py + 10 + th > h ? Math.max(2, py - 10 - th) : py + 10;
     g.strokeStyle = "#fff"; g.lineWidth = 1; g.strokeRect(X(hot.c), Y(hot.r + 1), pw / cols, ph / rows);
-    g.fillStyle = "#000"; g.fillRect(tx, ty, tw, th); g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+    plate(g, tx, ty, tw, th); g.lineWidth = 1;
     text.forEach((t, i) => { g.fillStyle = i ? INK.ink : INK.hi; g.fillText(t, tx + 8, ty + 10 + i * 13); });
   }, [image, hot, here?.c, here?.r, path, x, y, title]);
   return (

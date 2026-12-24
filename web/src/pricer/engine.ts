@@ -35,6 +35,13 @@ export const impliedVol = (o: Option, price: number): number | null => run(2, [.
 export const optionGrid = (o: Option, lo: number, hi: number, cols: number, rows: number) => run(3, [...opt(o), lo, hi, cols, rows]);
 
 export type Curve = { years: number[]; yields: number[] };     // yields as fractions
+/** The yield at any length, read off the straight line between the two nearest points. */
+export function yieldAt(c: Curve, years: number): number {
+  const n = c.years.length;
+  if (years <= c.years[0]) return c.yields[0];
+  for (let i = 1; i < n; i++) if (years <= c.years[i]) { const f = (years - c.years[i - 1]) / (c.years[i] - c.years[i - 1]); return c.yields[i - 1] + f * (c.yields[i] - c.yields[i - 1]); }
+  return c.yields[n - 1];
+}
 const cur = (c: Curve) => [c.years.length, ...c.years, ...c.yields];
 export function curvePoints(c: Curve): { t: number; zero: number; forward: number }[] {
   const x = run(4, cur(c));

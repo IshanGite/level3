@@ -1,5 +1,6 @@
 // What the screens about listed companies share: the price table, the Treasury curve, sliders and waiting.
-import { useMemo, type ReactNode } from "react";
+import { means } from "../glossary";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { useScreen, type Result } from "../state";
 import { shard, type Company } from "./companies";
 import type { Open } from "../screens/Screens";
@@ -68,15 +69,15 @@ export function useRates(day: string): { res: Result | null; rates: Rates | null
   }, [res?.frame]);
   return { res, rates };
 }
-export function yieldAt(c: Curve, years: number): number {
-  const n = c.years.length;
-  if (years <= c.years[0]) return c.yields[0];
-  for (let i = 1; i < n; i++) if (years <= c.years[i]) { const f = (years - c.years[i - 1]) / (c.years[i] - c.years[i - 1]); return c.yields[i - 1] + f * (c.yields[i] - c.yields[i - 1]); }
-  return c.yields[n - 1];
+export { yieldAt } from "../pricer/engine";
+
+/** A tool: its readings and controls down one side, and what they do filling the rest. */
+export function Bench({ rail, children }: { rail: ReactNode; children: ReactNode }) {
+  return <div className="bench"><aside className="rail" aria-label="Controls">{rail}</aside><div className="stage">{children}</div></div>;
 }
 
 export function Slide({ label, value, min, max, step, fmt, onChange }: { label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; onChange: (v: number) => void }) {
-  return <label className="sl"><span>{label}</span><input type="range" min={min} max={max} step={step} value={value} aria-label={label} onChange={(e) => onChange(Number(e.target.value))} /><output>{fmt(value)}</output></label>;
+  return <label className="sl" title={means(label)} style={{ "--at": `${((value - min) / (max - min || 1)) * 100}%` } as CSSProperties}><span>{label}</span><input type="range" min={min} max={max} step={step} value={value} aria-label={label} onChange={(e) => onChange(Number(e.target.value))} /><output>{fmt(value)}</output></label>;
 }
 export const times = (v: number, digits = 1) => (Number.isFinite(v) ? `${v.toFixed(v >= 100 ? 0 : digits)}×` : "–");
 /** Net of nothing: a ratio only where the bottom is positive. */

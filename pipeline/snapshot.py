@@ -11,7 +11,7 @@ import re
 
 import db
 
-STATE = (db.ROOT / "web/src/state.ts").read_text()
+STATE = (db.ROOT / "web/src/desk/desks.ts").read_text()
 DAY = re.search(r'TODAY = "([\d-]+)"', STATE).group(1)
 OUT = db.ROOT / "data/public/boot.json"
 OPENING = [

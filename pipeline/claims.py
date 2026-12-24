@@ -64,14 +64,15 @@ SHORT = {  # display names for the banks people will look for; everything else u
 }
 
 
-KEEP_UPPER = {"LLC", "LP", "PLC", "BDC", "II", "III", "IV", "US", "USA", "SVB", "ETF", "NA", "FS", "KKR", "HPS", "TCW", "BNY", "SLR", "MSD", "AB", "BC", "TPG", "PNC", "UBS", "HSBC", "BMO", "TD", "CIT"}
+KEEP_UPPER = {"LLC", "LP", "PLC", "BDC", "II", "III", "IV", "US", "USA", "SVB", "ETF", "NA", "FS", "KKR", "HPS", "TCW", "BNY", "SLR", "MSD", "AB", "BC", "TPG", "PNC", "UBS", "HSBC", "BMO", "TD", "CIT",
+              "UMB", "BOK", "FNB", "TCF", "TG", "CNB", "CVB", "MDB", "RBB", "REX", "NY"}
 LOWER = {"of", "the", "and", "for", "in", "on", "a"}
 
 
 def tidy(name: str) -> str:
     """SEC names are often ALL CAPS: make them readable without breaking acronyms."""
     s = re.sub(r"\s+", " ", name.replace("\xa0", " ")).strip()
-    s = re.sub(r"\s*[\\/][A-Za-z]{2}[\\/]?$", "", s)   # SEC state suffixes: /DE/, \DE\, /MN
+    s = re.sub(r"\s*[\\/]\s*[A-Za-z]{2}[\\/]?$", "", s)   # SEC state suffixes: /DE/, \DE\, /MN
     if not s.isupper():
         return s
     out = []

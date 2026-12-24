@@ -77,7 +77,18 @@ def prices() -> pl.DataFrame:
     # The class is settled quarter by quarter, so a renamed ticker carries on under the same company.
     pick = f.group_by("cik", "q", "symbol").agg(pl.col("vote").max(), pl.len().alias("n")).sort("vote", "n", "symbol", descending=[True, True, False]).unique(["cik", "q"], keep="first")
     f = f.join(pick.select("cik", "q", "symbol"), on=["cik", "q", "symbol"])
-    return f.sort("cik", "day", "settle").group_by("cik", "day", maintain_order=True).agg(pl.col("price").last(), pl.col("symbol").last(), pl.col("cusip").last(), pl.col("name").last())
+    return no_placeholders(f.sort("cik", "day", "settle").group_by("cik", "day", maintain_order=True).agg(pl.col("price").last(), pl.col("symbol").last(), pl.col("cusip").last(), pl.col("name").last()))
+
+
+def no_placeholders(p: pl.DataFrame) -> pl.DataFrame:
+    """Drop the penny the files print in place of a price nobody had yet, mostly on a new share line's first day.
+
+    A real one-cent stock has neighbours of a few cents. These sit beside prices of dollars: Organon "closed" at $0.01 on 2021-06-02
+    and at $37.00 a day later.
+    """
+    real = pl.when(pl.col("price") > 0.01).then(pl.col("price"))
+    beside = pl.min_horizontal(real.forward_fill().over("cik"), real.backward_fill().over("cik"))
+    return p.sort("cik", "day").filter(~((pl.col("price") <= 0.01) & (beside > 0.08)))
 
 
 if __name__ == "__main__":

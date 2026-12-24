@@ -20,13 +20,12 @@ import json
 import math
 import multiprocessing as mp
 import re
-import shutil
 from collections import defaultdict
 
 import polars as pl
 
 from fetch_listed import RAW, ROOT
-from listed_facts import AVERAGES, FLOWS, STOCKS
+from listed_facts import AVERAGES, FLOWS, STOCKS, SUCCESSOR
 from listed_prices import SPLITS
 
 IN = ROOT / "data/interim/listed"
@@ -238,7 +237,8 @@ RECENT = {
 
 def industries() -> pl.DataFrame:
     rows = pl.concat([pl.read_csv(f, separator="\t", quote_char=None, columns=["cik", "name", "sic", "countryba", "filed"], infer_schema=False, encoding="utf8-lossy") for f in sorted((RAW / "industry").glob("*.tsv"))])
-    return rows.sort("filed").with_columns(pl.col("cik").cast(pl.Int64)).unique("cik", keep="last")
+    # The newest filing that states a code: a new holding company's first filings leave it blank.
+    return rows.with_columns(pl.col("cik").cast(pl.Int64).replace(SUCCESSOR)).sort(pl.col("sic").is_not_null(), "filed").unique("cik", keep="last", maintain_order=True)
 
 
 def one(job):
@@ -310,10 +310,29 @@ SMALL = {"OF", "AND", "THE", "FOR", "IN", "DE"}
 KEEP = {"INC": "Inc", "CORP": "Corp", "CO": "Co", "LTD": "Ltd", "PLC": "plc", "GROUP": "Group"}
 
 
+# The SEC's list has many names in one case or the other. These words are written the way their owners write them.
+OWN = {w.lower(): w for w in """JPMorgan KLA CME EOG MSCI CBRE DTE AES UMB TKO WEC IHS TE HCA AMETEK McDonald's PepsiCo CrowdStrike ServiceNow NextEra AutoZone DoorDash
+    SharkNinja DexCom FirstEnergy CenterPoint MPLX IQVIA HEICO IDEXX SPDR iShares VMware McLennan ExxonMobil USA REIT ETF CRISPR CIIG FTAC FTAI SVB BOK FNB TCF TG LLC LP McKesson iRobot VanEck""".split()} | {"mcdonalds": "McDonald's"}
+CALM = {"PROCTER", "GAMBLE", "EATON", "CORPORATION", "HEALTH", "ENERGY", "CARRIER", "GLOBAL", "CERNER", "DOVER", "CORP"}   # words left shouting inside a name that is otherwise written normally
+
+
 def pretty(name: str) -> str:
-    name = re.sub(r"\s*/[A-Z ]{2,}/?\s*$", "", name).strip()
-    if name != name.upper():
-        return name
+    name = re.sub(r"\s+", " ", name.replace("\\", "/"))
+    name = re.sub(r"\s*/\s*(?:[A-Za-z]{2,3}|new|Cayman(?: Islands)?|Marshall Islands|Delaware)?\s*/?\s*$", "", name).strip()
+    if name == name.upper():
+        name = cased(name)
+    words = []
+    for i, w in enumerate(name.split()):
+        bare = w.strip(".,()"); own = OWN.get(bare.lower())
+        if own: w = w.replace(bare, own)
+        elif bare in CALM and any(c.islower() for c in name): w = w.replace(bare, KEEP.get(bare, bare.capitalize()))
+        elif i and re.fullmatch(r"(?:Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Us|Sa|Ag|Nv|Uk)", bare): w = w.upper()
+        elif not i and bare in ("Us", "Ge", "Ai"): w = w.upper()
+        words.append(w)
+    return " ".join(words)
+
+
+def cased(name: str) -> str:
     words = []
     for i, w in enumerate(name.split()):
         bare = w.strip(".,")
@@ -411,9 +430,10 @@ def put(df: pl.DataFrame, name: str) -> int:
 
 
 def export(price, facts, m, own, keep) -> None:
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    OUT.mkdir(parents=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name in ("price", "facts", "owners", "metric"):              # only what is written below: other scripts keep their files here too
+        for old in OUT.glob(f"{name}-*.parquet"):
+            old.unlink()
     i32 = pl.col("cik").cast(pl.Int32)
     size = defaultdict(int)
     ins = pl.read_parquet(IN / "insiders.parquet").join(keep, on="cik", how="semi")

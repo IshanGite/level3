@@ -20,7 +20,8 @@ WITH v AS (
            arg_min(known, as_of) FILTER (price < 90) AS known,
            arg_min(accession, as_of) FILTER (price < 90) AS accession, arg_min(cik, as_of) FILTER (price < 90) AS cik,
            arg_min(price, as_of) FILTER (price < 90) AS cut_price,
-           arg_max(price, as_of) AS last_price, arg_max(face, as_of) AS face
+           arg_max(price, as_of) AS last_price, arg_max(face, as_of) AS face,
+           string_agg(as_of::VARCHAR || ':' || round(price, 2)::VARCHAR, ' ' ORDER BY as_of) AS path   -- every value it filed, for the drawing
     FROM v GROUP BY asset, holder
 ), shared AS (
     SELECT asset, min(cut) AS first_cut FROM each GROUP BY asset HAVING count(*) >= 2 AND min(cut) IS NOT NULL
@@ -30,7 +31,7 @@ WITH v AS (
     GROUP BY s.asset, s.first_cut
 )
 SELECT e.asset, n.asset_name, e.holder, p.holder_name, e.started, e.last_seen, e.cut, e.known, e.accession, e.cik, e.cut_price,
-       e.last_price, e.face, a.first_cut, a.lenders, a.cutters, coalesce(e.started < e.cut, false) AS seen_before,
+       e.last_price, e.face, e.path, a.first_cut, a.lenders, a.cutters, coalesce(e.started < e.cut, false) AS seen_before,
        CASE WHEN a.lenders < 2 THEN 'one quote'                -- nobody else valued it that quarter
             WHEN a.cutters > 1 THEN 'together'                 -- two or more cut in the same quarter
             WHEN NOT bool_or(coalesce(e.started < e.cut, false) AND e.cut = a.first_cut) OVER (PARTITION BY e.asset) THEN 'already low'
